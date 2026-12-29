@@ -68,10 +68,28 @@ try {
       state.hitTest(m, selectedSide, () => { if (window.__cinconArms) window.__cinconArms.impactFired = true; });
     }, [move, side]);
     await page.waitForFunction((value) => window.__cinconArms?.lastMove === value, expected, { polling: 100, timeout: 5000 });
-    await page.waitForFunction(() => {
-      const state = window.__cinconArms;
-      return (state?.animationFrames ?? 0) >= 2 && (state?.poseDelta ?? 0) > 0.0001;
-    }, null, { polling: 100, timeout: 8000 });
+    try {
+      await page.waitForFunction(() => {
+        const state = window.__cinconArms;
+        return (state?.animationFrames ?? 0) >= 2 && (state?.poseDelta ?? 0) > 0.0001;
+      }, null, { polling: 100, timeout: 8000 });
+    } catch (error) {
+      const poseState = await page.evaluate(() => ({
+        lastMove: window.__cinconArms?.lastMove,
+        activeClip: window.__cinconArms?.activeClip,
+        animationFrames: window.__cinconArms?.animationFrames,
+        poseDelta: window.__cinconArms?.poseDelta,
+        renderFrames: window.__cinconArms?.renderFrames,
+        rendering: window.__cinconArms?.rendering,
+        renderLoopRestarts: window.__cinconArms?.renderLoopRestarts,
+        renderStallRecoveries: window.__cinconArms?.renderStallRecoveries,
+        lastRenderAt: window.__cinconArms?.lastRenderAt,
+        opacity: document.querySelector('#cincon-arms-canvas')?.style.opacity,
+        visibility: document.visibilityState,
+        webglContextLost: (() => { const canvas = document.querySelector('#cincon-arms-canvas'); const gl = canvas?.getContext('webgl2'); return gl?.isContextLost() ?? null; })()
+      }));
+      throw new Error('Arm pose did not advance after hit: ' + JSON.stringify(poseState) + '; ' + String(error));
+    }
     try {
       await page.waitForFunction(() => {
         const state = window.__cinconArms;
