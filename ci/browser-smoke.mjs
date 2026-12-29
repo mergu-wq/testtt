@@ -51,7 +51,8 @@ try {
   }
   const armsCanvas = page.locator('#cincon-arms-canvas');
   if (await armsCanvas.count() !== 1) throw new Error('The first-person arms canvas was not mounted.');
-  await page.evaluate(() => { const canvas = document.querySelector('#cincon-arms-canvas'); if (canvas) canvas.style.opacity = '1'; });
+  await page.evaluate(() => window.__cinconArms?.showTest?.(true));
+  await page.waitForFunction(() => (window.__cinconArms?.renderFrames ?? 0) >= 3, null, { timeout: 10000 });
 
   const animationCases = [
     ['left', 'L', 'left:L'], ['right', 'R', 'right:R'], ['slap', 'L', 'slap:L'],
@@ -75,7 +76,7 @@ try {
     } catch (error) {
       diagnostics.push('SCREENSHOT=SKIPPED:' + String(error));
     }
-    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}) + '\\nARMS_FRAMING=FIT\\nANIMATIONS=6/6\\nWEBGPU=' + (gpu ? 'AVAILABLE_BUT_CHARACTER_NOT_READY' : 'UNAVAILABLE_IN_CI_CHROMIUM') + '\\nPHASE=' + phase + '\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\\n';
+    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}) + '\\nARMS_RENDER_FRAMES=' + (window.__cinconArms?.renderFrames || 0) + '\\nARMS_FRAMING=FIT\\nANIMATIONS=6/6\\nWEBGPU=' + (gpu ? 'AVAILABLE_BUT_CHARACTER_NOT_READY' : 'UNAVAILABLE_IN_CI_CHROMIUM') + '\\nPHASE=' + phase + '\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\\n';
   } else {
     for (let i = 0; i < buttonCount; i++) {
       await page.locator('#cg-buttons button').nth(i).click();
@@ -89,7 +90,7 @@ try {
     } catch (error) {
       diagnostics.push('SCREENSHOT=SKIPPED:' + String(error));
     }
-    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nARMS_DEBUG=' + JSON.stringify(armsInfo?.debug || {}) + '\\nARMS_FRAMING=FIT\\nANIMATIONS=6/6\\nWEBGPU=READY\\nCHARACTER_PHASE=' + phase + '\\nHIT_ACTIONS=6/6\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\n';
+    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nARMS_DEBUG=' + JSON.stringify(armsInfo?.debug || {}) + '\\nARMS_RENDER_FRAMES=' + (window.__cinconArms?.renderFrames || 0) + '\\nARMS_FRAMING=FIT\\nANIMATIONS=6/6\\nWEBGPU=READY\\nCHARACTER_PHASE=' + phase + '\\nHIT_ACTIONS=6/6\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\n';
   }
   await fs.writeFile(reportPath, report, 'utf8');
   console.log(report);
