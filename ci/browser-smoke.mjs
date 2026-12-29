@@ -37,7 +37,7 @@ try {
   const buttonCount = await page.locator('#cg-buttons button').count();
   if (buttonCount !== 6) throw new Error('Expected six action buttons; found ' + buttonCount + '.');
 
-  await page.waitForFunction(() => Boolean(window.nobody && window.nobody.durum), { timeout: 30000 });
+  await page.waitForFunction(() => Boolean(window.nobody?.durum), null, { timeout: 30000 });
   const gpu = await page.evaluate(() => Boolean(navigator.gpu));
   let phase = await page.evaluate(() => window.nobody.durum.evre);
 
@@ -45,7 +45,7 @@ try {
     report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=UNAVAILABLE_IN_CI_CHROMIUM\nPHASE=' + phase + '\n';
   } else {
     try {
-      await page.waitForFunction(() => window.nobody.durum.evre === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'guvensiz'].includes(window.nobody.durum.evre), { timeout: 120000 });
+      await page.waitForFunction(() => window.nobody?.durum.evre === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'guvensiz'].includes(window.nobody?.durum.evre ?? ''), null, { timeout: 120000 });
     } catch {}
     phase = await page.evaluate(() => window.nobody.durum.evre);
     if (phase !== 'isik') {
