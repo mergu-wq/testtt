@@ -40,7 +40,7 @@ const STYLE = [
   '#cg-panel button:hover{border-color:#edcf7b;background:#562535}',
   '#cg-panel button:active{transform:translateY(2px)}',
   '#cg-panel button .cg-icon{display:block;font-size:21px}',
-  '#cg-status{margin:9px 2px 1px;text-align:center;font-size:10px;color:#d2c3a8;min-height:28px}',
+  '#cg-status{margin:9px 2px 1px;text-align:center;font-size:10px;color:#d2c3a8;min-height:28px;overflow-wrap:anywhere;max-height:68px;overflow:auto}',
   '#cg-status.ready{color:#efd37d}#cg-status.error{color:#ff9a9a}',
   '#cg-hitfx{position:absolute;left:50%;top:42%;font-size:80px;opacity:0;pointer-events:none}',
   '#cg-hitfx.play{animation:cg-impact .4s ease-out}',
@@ -130,7 +130,9 @@ function mount(api: NobodyApi): void {
       status.className = 'ready';
     } else if (['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(phase)) {
       ready = false;
-      status.textContent = 'WebGPU yüzü başlatılamadı. Chrome / Edge ve donanım hızlandırmayı kontrol et.';
+      const detail = document.documentElement.dataset.cinconGpuError;
+      status.textContent = detail ? ('GPU: ' + detail.slice(0, 115)) : 'WebGPU yüzü başlatılamadı. Chrome / Edge ve donanım hızlandırmayı kontrol et.';
+      status.title = detail || 'WebGPU yüzü başlatılamadı';
       status.className = 'error';
     }
   };
