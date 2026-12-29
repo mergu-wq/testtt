@@ -282,37 +282,7 @@ if (garment.includes(garmentBufferAnchor) && !garment.includes('await cinconForm
 await write('src/giysi/ek.ts', garment);
 
 const shaderInsert = '@bag var gsFormaTex: texture_2d<f32>;\n@bag var gsFormaSampler: sampler;\n';
-const decalDesign = String.raw\`
-fn cinconFormaRenk(uv: vec4f) -> vec3f {
-  let red = vec3f(0.15, 0.0015, 0.012);
-  let yellow = vec3f(0.92, 0.35, 0.001);
-  if (uv.z > 0.5) {
-    if (uv.z > 1.5) { return vec3f(0.075, 0.003, 0.012); }
-    if (uv.y < 0.85) { return yellow * 0.78; }
-    return red * 0.90;
-  }
-  let front = uv.x <= f32(NF);
-  let t = select((uv.x - f32(NF)) / f32(A - NF), uv.x / f32(NF), front);
-  var color = red;
-  if (front) {
-    // Character-left red = viewer-right; character-right yellow = viewer-left.
-    color = select(yellow, red, t < 0.5);
-    // Opposite-colour sleeve caps on the reference shirt.
-    if (uv.y < 16.0 && t < 0.145) { color = yellow; }
-    if (uv.y < 16.0 && t > 0.855) { color = red; }
-  } else {
-    color = select(yellow, red, t > 0.5);
-    if (uv.y < 16.0 && t < 0.145) { color = red; }
-    if (uv.y < 16.0 && t > 0.855) { color = yellow; }
-  }
-  let centre = abs(t - 0.5);
-  if (centre < 0.0032) { color *= 0.74; }
-  if (abs(t - 0.125) < 0.0016 || abs(t - 0.875) < 0.0016) { color *= 0.92; }
-  if (uv.y > 34.5 && uv.y < 34.72) { color *= 0.83; }
-  if (uv.y > 15.35 && uv.y < 15.48 && (t < 0.16 || t > 0.84)) { color *= 0.82; }
-  return color;
-}
-\`;
+const decalDesign = "fn cinconFormaRenk(uv: vec4f) -> vec3f {\n  let red = vec3f(0.15, 0.0015, 0.012);\n  let yellow = vec3f(0.92, 0.35, 0.001);\n  if (uv.z > 0.5) {\n    if (uv.z > 1.5) { return vec3f(0.075, 0.003, 0.012); }\n    if (uv.y < 0.85) { return yellow * 0.78; }\n    return red * 0.90;\n  }\n  let front = uv.x <= f32(NF);\n  let t = select((uv.x - f32(NF)) / f32(A - NF), uv.x / f32(NF), front);\n  var color = red;\n  if (front) {\n    // Character-left red = viewer-right; character-right yellow = viewer-left.\n    color = select(yellow, red, t < 0.5);\n    if (uv.y < 16.0 && t < 0.145) { color = yellow; }\n    if (uv.y < 16.0 && t > 0.855) { color = red; }\n  } else {\n    color = select(yellow, red, t > 0.5);\n    if (uv.y < 16.0 && t < 0.145) { color = red; }\n    if (uv.y < 16.0 && t > 0.855) { color = yellow; }\n  }\n  let centre = abs(t - 0.5);\n  if (centre < 0.0032) { color *= 0.74; }\n  if (abs(t - 0.125) < 0.0016 || abs(t - 0.875) < 0.0016) { color *= 0.92; }\n  if (uv.y > 34.5 && uv.y < 34.72) { color *= 0.83; }\n  if (uv.y > 15.35 && uv.y < 15.48 && (t < 0.16 || t > 0.84)) { color *= 0.82; }\n  return color;\n}";
 let decalShader = await read('src/giysi/giysi.wgsl');
 const orguAnchor = '@bag var orguA: texture_2d_array<f32>;';
 if (!decalShader.includes('var gsFormaTex: texture_2d<f32>')) {
