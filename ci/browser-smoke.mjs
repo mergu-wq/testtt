@@ -65,6 +65,22 @@ try {
   if (await armsCanvas.count() !== 1) throw new Error('The first-person arms canvas was not mounted.');
   await page.evaluate(() => window.__cinconArms?.showTest?.(true));
   await page.waitForFunction(() => (window.__cinconArms?.renderFrames ?? 0) >= 3, null, { polling: 100, timeout: 10000 });
+  const guardState = await page.evaluate(() => ({
+    mode: window.__cinconArms?.guardMode ?? 'missing',
+    left: window.__cinconArms?.guardLeftNdc ?? null,
+    right: window.__cinconArms?.guardRightNdc ?? null,
+    fistCurl: window.__cinconArms?.guardFistCurl ?? 0,
+    reachFallback: window.__cinconArms?.guardReachFallback ?? true
+  }));
+  const validGuardPoint = (point) => Array.isArray(point) && point.length === 3 &&
+    point.every(Number.isFinite) && Math.abs(point[0]) < 1 && Math.abs(point[1]) < 1 &&
+    point[2] >= 0 && point[2] <= 1;
+  if (guardState.mode !== 'boxer' || !validGuardPoint(guardState.left) || !validGuardPoint(guardState.right) ||
+      guardState.left[0] >= -0.12 || guardState.right[0] <= 0.12 ||
+      guardState.fistCurl < 0.9 || guardState.reachFallback) {
+    throw new Error('First-person boxing guard is not correctly posed in front of the camera: ' + JSON.stringify(guardState));
+  }
+  await page.screenshot({ path: path.join(upstream, 'cincon-boxer-guard.png'), fullPage: false, timeout: 20000 });
 
   const animationCases = [
     ['left', 'L', 'left:L'], ['right', 'R', 'right:R'], ['slap', 'L', 'slap:L'],
