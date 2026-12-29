@@ -95,13 +95,13 @@ const earlyWaitProbeFn = [
   "    console.error('[CINCON_WAIT_STAGE_FAILED]', name, String(error));",
   "  });",
   "};"
-].join('\\n') + '\\n';
+].join('\n') + '\n';
 const faceAssetsAnchor = "const [G] = await Promise.all([giysiP, haritaP]);";
-const faceAssetsProbe = earlyWaitProbeFn + "cinconWaitProbe('clothing', giysiP);\\ncinconWaitProbe('face-maps', haritaP);\\ncinconWaitProbe('clothing-and-maps', Promise.all([giysiP, haritaP]));\\n" + faceAssetsAnchor;
+const faceAssetsProbe = earlyWaitProbeFn + "cinconWaitProbe('clothing', giysiP);\ncinconWaitProbe('face-maps', haritaP);\ncinconWaitProbe('clothing-and-maps', Promise.all([giysiP, haritaP]));\n" + faceAssetsAnchor;
 if (!worker.includes(faceAssetsAnchor)) throw new Error('Face asset wait anchor not found; upstream source changed.');
 if (!worker.includes("cinconWaitProbe('clothing'")) worker = worker.replace(faceAssetsAnchor, faceAssetsProbe);
 const facePartsAnchor = "const [kil, deri, gozEk, agac] = await Promise.all([kilTakP, deriP, gozEkP, agacP]);";
-const facePartsProbe = "cinconWaitProbe('hair', kilTakP);\\ncinconWaitProbe('skin', deriP);\\ncinconWaitProbe('eyes', gozEkP);\\ncinconWaitProbe('tree', agacP);\\ncinconWaitProbe('face-parts', Promise.all([kilTakP, deriP, gozEkP, agacP]));\\n" + facePartsAnchor;
+const facePartsProbe = "cinconWaitProbe('hair', kilTakP);\ncinconWaitProbe('skin', deriP);\ncinconWaitProbe('eyes', gozEkP);\ncinconWaitProbe('tree', agacP);\ncinconWaitProbe('face-parts', Promise.all([kilTakP, deriP, gozEkP, agacP]));\n" + facePartsAnchor;
 if (!worker.includes(facePartsAnchor)) throw new Error('Face geometry wait anchor not found; upstream source changed.');
 if (!worker.includes("cinconWaitProbe('face-parts'")) worker = worker.replace(facePartsAnchor, facePartsProbe);
 const renderResourcesAnchor = "const ag = await c.kaynakla(G.kafa, ADAM);";
