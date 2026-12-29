@@ -68,6 +68,7 @@ try {
   // The six hand clips are independent of the slower face/WebGPU startup.
   // Record the current face phase without blocking the animation verification on it.
   const phase = await page.evaluate(() => window.nobody?.durum?.evre ?? 'unknown');
+  const renderedFrameCount = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
 
   if (!gpu || phase !== 'isik') {
     try {
@@ -76,7 +77,7 @@ try {
     } catch (error) {
       diagnostics.push('SCREENSHOT=SKIPPED:' + String(error));
     }
-    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}) + '\\nARMS_RENDER_FRAMES=' + (window.__cinconArms?.renderFrames || 0) + '\\nARMS_FRAMING=FIT\\nANIMATIONS=6/6\\nWEBGPU=' + (gpu ? 'AVAILABLE_BUT_CHARACTER_NOT_READY' : 'UNAVAILABLE_IN_CI_CHROMIUM') + '\\nPHASE=' + phase + '\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\\n';
+    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}) + '\\nARMS_RENDER_FRAMES=' + renderedFrameCount + '\\nARMS_FRAMING=FIT\\nANIMATIONS=6/6\\nWEBGPU=' + (gpu ? 'AVAILABLE_BUT_CHARACTER_NOT_READY' : 'UNAVAILABLE_IN_CI_CHROMIUM') + '\\nPHASE=' + phase + '\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\\n';
   } else {
     for (let i = 0; i < buttonCount; i++) {
       await page.locator('#cg-buttons button').nth(i).click();
