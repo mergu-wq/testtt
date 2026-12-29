@@ -11,6 +11,7 @@ const server = spawn(process.execPath, [path.join(upstream, 'node_modules/vite/b
   cwd: upstream, stdio: ['ignore', 'pipe', 'pipe']
 });
 let browser;
+let page;
 let report = '';
 
 try {
@@ -29,7 +30,7 @@ try {
     headless: true,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader']
   });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const pageErrors = [];
   const diagnostics = [];
   const workerContexts = [];
@@ -227,7 +228,32 @@ try {
   console.log(report);
   if (pageErrors.length) console.log('Browser page errors:', pageErrors);
 } catch (error) {
-  report = 'BROWSER_TEST=FAILED\n' + String(error && error.stack ? error.stack : error) + '\n';
+  let failureSnapshot = null;
+  if (page) {
+    try {
+      failureSnapshot = await page.evaluate(() => ({
+        location: location.href,
+        phase: window.nobody?.durum?.evre ?? 'unknown',
+        arms: window.__cinconArms ? {
+          state: window.__cinconArms.state,
+          lastMove: window.__cinconArms.lastMove,
+          activeClip: window.__cinconArms.activeClip,
+          animationFrames: window.__cinconArms.animationFrames,
+          animationProgress: window.__cinconArms.animationProgress,
+          poseDelta: window.__cinconArms.poseDelta,
+          renderFrames: window.__cinconArms.renderFrames,
+          fallbackFrameCount: window.__cinconArms.fallbackFrameCount,
+          lastFrameScheduler: window.__cinconArms.lastFrameScheduler,
+          renderStallRecoveries: window.__cinconArms.renderStallRecoveries,
+          webglContextLost: (() => { const canvas = document.querySelector('#cincon-arms-canvas'); const gl = canvas?.getContext('webgl2'); return gl?.isContextLost() ?? null; })()
+        } : null,
+        visibility: document.visibilityState
+      }));
+    } catch (snapshotError) { failureSnapshot = { error: String(snapshotError) }; }
+    try { await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: false, timeout: 15000 }); }
+    catch (screenshotError) { failureSnapshot = { ...failureSnapshot, screenshotError: String(screenshotError) }; }
+  }
+  report = 'BROWSER_TEST=FAILED\n' + JSON.stringify({ failureSnapshot }) + '\n' + String(error && error.stack ? error.stack : error) + '\n';
   await fs.writeFile(reportPath, report, 'utf8');
   console.error(report);
   process.exitCode = 1;
