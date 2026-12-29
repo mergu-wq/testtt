@@ -60,17 +60,29 @@ try {
   ];
   const animationReports = [];
   for (const [move, side, expected] of animationCases) {
-    await page.evaluate(([m, selectedSide]) => window.__cinconArms?.hitTest?.(m, selectedSide), [move, side]);
+    await page.evaluate(([m, selectedSide]) => {
+      const state = window.__cinconArms;
+      if (!state?.hitTest) throw new Error('Arms hitTest hook is unavailable.');
+      state.hitTest(m, selectedSide, () => { if (window.__cinconArms) window.__cinconArms.impactFired = true; });
+    }, [move, side]);
     await page.waitForFunction((value) => window.__cinconArms?.lastMove === value, expected, { timeout: 5000 });
     await page.waitForFunction(() => {
       const state = window.__cinconArms;
       return (state?.animationFrames ?? 0) >= 2 && (state?.poseDelta ?? 0) > 0.0001;
     }, null, { timeout: 8000 });
+    await page.waitForFunction(() => {
+      const state = window.__cinconArms;
+      return Boolean(state?.impactFired) && Math.abs(state?.impactError ?? 99) <= 0.08;
+    }, null, { timeout: 5000 });
     animationReports.push(await page.evaluate(() => ({
       clip: window.__cinconArms?.activeClip ?? 'unknown',
       frames: window.__cinconArms?.animationFrames ?? 0,
       poseDelta: window.__cinconArms?.poseDelta ?? 0,
-      progress: window.__cinconArms?.animationProgress ?? 0
+      progress: window.__cinconArms?.animationProgress ?? 0,
+      impactFired: window.__cinconArms?.impactFired ?? false,
+      impactExpected: window.__cinconArms?.impactExpected ?? null,
+      impactActual: window.__cinconArms?.impactActual ?? null,
+      impactError: window.__cinconArms?.impactError ?? null
     })));
   }
 
