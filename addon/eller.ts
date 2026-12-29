@@ -9,6 +9,7 @@ export interface CinconArmsController {
   visible(show: boolean): void;
   dispose(): void;
   readonly state: 'loading' | 'ready' | 'failed';
+  readonly debug?: Record<string, unknown>;
 }
 declare global {
   interface Window {
@@ -172,6 +173,43 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     }
     camera.updateProjectionMatrix();
 
+    camera.updateMatrixWorld(true);
+    model.updateMatrixWorld(true);
+    const modelBounds = new THREE.Box3().setFromObject(model);
+    const modelCenter = modelBounds.getCenter(new THREE.Vector3());
+    const modelSize = modelBounds.getSize(new THREE.Vector3());
+    const projectedCenter = modelCenter.clone().project(camera);
+    const projectedCorners: number[][] = [];
+    for (let i = 0; i < 8; i++) {
+      const corner = new THREE.Vector3(
+        i & 1 ? modelBounds.max.x : modelBounds.min.x,
+        i & 2 ? modelBounds.max.y : modelBounds.min.y,
+        i & 4 ? modelBounds.max.z : modelBounds.min.z
+      ).project(camera);
+      projectedCorners.push([+corner.x.toFixed(3), +corner.y.toFixed(3), +corner.z.toFixed(3)]);
+    }
+    const meshSummary: Array<Record<string, unknown>> = [];
+    model.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const world = new THREE.Box3().setFromObject(mesh);
+      meshSummary.push({
+        name: mesh.name,
+        visible: mesh.visible,
+        vertices: mesh.geometry.attributes.position?.count ?? 0,
+        bounds: [world.min.toArray(), world.max.toArray()]
+      });
+    });
+    const cameraDebug = {
+      position: camera.position.toArray(),
+      quaternion: camera.quaternion.toArray(),
+      center: modelCenter.toArray(),
+      size: modelSize.toArray(),
+      projectedCenter: [projectedCenter.x, projectedCenter.y, projectedCenter.z],
+      projectedCorners,
+      meshCount: meshSummary.length,
+      meshes: meshSummary
+    };
     const animations = gltf.animations;
     const idle = animations.find((clip) => clip.name === 'Rig|AK_Idle');
     const mixer = new THREE.AnimationMixer(model);
@@ -282,7 +320,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
     window.addEventListener('resize', resize, { passive: true });
     requestAnimationFrame(render);
-    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh' };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug };
 
     return {
       state: 'ready',
