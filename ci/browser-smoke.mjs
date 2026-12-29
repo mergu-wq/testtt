@@ -109,6 +109,21 @@ try {
       null,
       { timeout: 15000 }
     );
+    await page.evaluate(() => {
+      const api = window.nobody;
+      if (!api) throw new Error('Nobody API unavailable for contact-sync probe.');
+      const original = api.cagri.bind(api);
+      api.cagri = (name, ...args) => {
+        if (name === 'cinconDarbe') {
+          const state = window.__cinconArms;
+          if (state) {
+            state.faceHitCalls = (state.faceHitCalls ?? 0) + 1;
+            if (!state.impactFired) state.faceHitBeforeContact = (state.faceHitBeforeContact ?? 0) + 1;
+          }
+        }
+        return original(name, ...args);
+      };
+    });
     for (let i = 0; i < buttonCount; i++) {
       await page.locator('#cg-buttons button').nth(i).click();
       const expectedCount = String(i + 1);
@@ -119,7 +134,14 @@ try {
         { timeout: 5000 }
       );
     }
-    integrationResult = 'PASS: 6/6 UI hit actions reached Nobody';
+    const contactProbe = await page.evaluate(() => ({
+      calls: window.__cinconArms?.faceHitCalls ?? 0,
+      early: window.__cinconArms?.faceHitBeforeContact ?? 0
+    }));
+    if (contactProbe.calls !== buttonCount || contactProbe.early !== 0) {
+      throw new Error('Face hit timing mismatch: ' + JSON.stringify(contactProbe));
+    }
+    integrationResult = 'PASS: 6/6 UI hit actions reached Nobody after arm contact';
   } else {
     integrationResult += ' (phase=' + phase + ', WebGPU=' + (gpu ? 'available' : 'unavailable') + ')';
   }
