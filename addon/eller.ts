@@ -305,6 +305,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     // Reuse these objects in the render loop; avoid four temporary quaternion allocations per frame.
     const easedRotations = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
     const controlledArmBones: THREE.Object3D[] = [bones.upperL, bones.foreL, bones.upperR, bones.foreR];
+    const measuredPoseNodes: THREE.Object3D[] = [...controlledArmBones, ...bones.fingersL, ...bones.fingersR];
     const motionDeltas = [deltaL, deltaElL, deltaR, deltaElR];
     const fingerFlexL = new THREE.Vector3(0, 0, 1);
     const fingerFlexR = new THREE.Vector3(0, 0, -1);
@@ -435,7 +436,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         motionFrames++;
         motionProgress = Math.min(1, running.time / Math.max(decodeClip(running.name).duration, 0.001));
         let poseDelta = 0;
-        for (const bone of controlledArmBones) {
+        for (const bone of measuredPoseNodes) {
           const base = basePose.get(bone);
           if (base) poseDelta += 1 - Math.min(1, Math.abs(base.dot(bone.quaternion)));
         }
