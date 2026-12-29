@@ -80,11 +80,6 @@ try {
     fistCurl: window.__cinconArms?.guardFistCurl ?? 0,
     reachFallback: window.__cinconArms?.guardReachFallback ?? true
   }));
-  try {
-    await page.screenshot({ path: path.join(upstream, 'cincon-boxer-guard.png'), fullPage: false, animations: 'disabled', timeout: 30000 });
-  } catch (error) {
-    guardState.screenshotError = String(error);
-  }
   const validGuardPoint = (point) => Array.isArray(point) && point.length === 3 &&
     point.every(Number.isFinite) && Math.abs(point[0]) < 1 && Math.abs(point[1]) < 1 &&
     point[2] >= 0 && point[2] <= 1;
