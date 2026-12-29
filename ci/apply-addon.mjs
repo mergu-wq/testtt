@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const root = path.resolve('upstream');
+const root = path.resolve(process.env.CINCON_UPSTREAM_DIR || 'upstream');
 const read = (p) => fs.readFile(path.join(root, p), 'utf8');
 const write = (p, s) => fs.writeFile(path.join(root, p), s, 'utf8');
 
