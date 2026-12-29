@@ -165,13 +165,15 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     doc.meshes = [doc.meshes[0]];
     for (const node of doc.nodes ?? []) if (typeof node.mesh === 'number' && node.mesh !== 0) delete node.mesh;
     doc.materials = [doc.materials[0]];
-    doc.materials[0].normalTexture = undefined;
+    // Keep the source skin PBR maps: base color, packed metallic/roughness and tangent-space normal.
+    // Only the AK/magazine material and its four firearm textures are discarded.
     doc.materials[0].pbrMetallicRoughness.metallicFactor = 0.0;
     doc.materials[0].pbrMetallicRoughness.roughnessFactor = 0.68;
-    delete doc.materials[0].pbrMetallicRoughness.metallicRoughnessTexture;
-    doc.textures = [doc.textures[0]];
-    doc.images = [doc.images[0]];
+    doc.textures = doc.textures.slice(0, 3);
+    doc.images = doc.images.slice(0, 3);
     doc.images[0].uri = ASSET_ROOT + 'textures/arms_baseColor.png';
+    doc.images[1].uri = ASSET_ROOT + 'textures/arms_metallicRoughness.png';
+    doc.images[2].uri = ASSET_ROOT + 'textures/arms_normal.png';
     doc.buffers[0].uri = ASSET_ROOT + 'scene.bin';
     doc.animations = (doc.animations ?? []).filter((a: { name?: string }) => a.name === 'Rig|AK_Idle');
 
@@ -226,6 +228,10 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         name: mesh.name,
         visible: mesh.visible,
         vertices: mesh.geometry.attributes.position?.count ?? 0,
+        materialMaps: (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((material) => {
+          const mat = material as THREE.MeshStandardMaterial;
+          return { baseColor: Boolean(mat.map), normal: Boolean(mat.normalMap), roughness: Boolean(mat.roughnessMap), metalness: Boolean(mat.metalnessMap) };
+        }),
         bounds: [world.min.toArray(), world.max.toArray()]
       });
     });
