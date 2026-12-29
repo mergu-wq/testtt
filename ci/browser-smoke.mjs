@@ -198,7 +198,7 @@ try {
   const workerProgress = await Promise.all(workerContexts.map(async (worker, index) => {
     try {
       const state = await worker.evaluate(() => ({
-        marks: performance.getEntriesByType('mark').map((entry) => entry.name).filter((name) => name.startsWith('an ') || name.startsWith('cincon:startup:')),
+        marks: performance.getEntriesByType('mark').map((entry) => entry.name).filter((name) => name.startsWith('an ') || name.startsWith('cincon:startup:') || name.startsWith('cincon:wait:')),
         now: Math.round(performance.now()),
         errors: performance.getEntriesByType('measure').map((entry) => entry.name)
       }));
