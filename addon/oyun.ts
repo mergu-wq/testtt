@@ -38,7 +38,7 @@ const HITS: Hit[] = [
 const STYLE = [
   '#cincon-game{position:fixed;inset:0;z-index:50;pointer-events:none;color:#f6e7c2;font-family:system-ui,sans-serif;text-shadow:0 1px 2px #000}',
   '#cincon-game *{box-sizing:border-box}',
-  '#cg-panel{position:absolute;right:18px;top:50%;transform:translateY(-50%);width:220px;padding:12px;border:1px solid #d0ab5b;border-top:3px solid #b5122b;border-radius:10px;background:#171115ee;pointer-events:auto}',
+  '#cg-panel{position:absolute;z-index:60;right:18px;top:50%;transform:translateY(-50%);width:220px;padding:12px;border:1px solid #d0ab5b;border-top:3px solid #b5122b;border-radius:10px;background:#171115ee;pointer-events:auto}',
   '#cg-buttons{display:grid;grid-template-columns:1fr 1fr;gap:7px}',
   '#cg-panel button{min-height:54px;border:1px solid #c6a04d88;border-radius:7px;background:#302126;color:#fff1d3;font:700 12px system-ui;cursor:pointer;position:relative}',
   '#cg-panel button:hover{border-color:#edcf7b;background:#562535}',
