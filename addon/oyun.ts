@@ -155,7 +155,7 @@ function mount(api: NobodyApi): void {
 }
 
 function waitForNobody(): void {
-  if (window.nobody && window.nobody.cagri && window.nobody.durum) {
+  if (window.nobody) {
     mount(window.nobody);
     return;
   }
