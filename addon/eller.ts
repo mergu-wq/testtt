@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown> };
   }
 }
 
