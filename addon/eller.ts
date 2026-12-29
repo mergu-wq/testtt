@@ -74,7 +74,7 @@ function sampleQuaternion(clip: Clip, frame: number, joint: number, out: THREE.Q
 function getRigNode(root: THREE.Object3D, name: string): THREE.Object3D | undefined {
   // GLTFLoader normalizes Blender names by dropping dots (e.g. Bone_L.004_017
   // becomes Bone_L004_017). Try the source spelling and its normalized alias.
-  const aliases = new Set([name, name.replace(/\\./g, '')]);
+  const aliases = new Set([name, name.replace(/\./g, '')]);
   for (const alias of aliases) {
     const node = root.getObjectByName(alias);
     if (node) return node;
