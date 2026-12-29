@@ -164,6 +164,7 @@ function mount(api: NobodyApi): void {
       status.className = 'error';
     }
   };
+  if (new URLSearchParams(location.search).get('armsDebug') === '1') void loadHands();
   check();
   window.setInterval(check, 300);
 }
