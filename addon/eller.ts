@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; guardMode?: string; guardLeftNdc?: number[]; guardRightNdc?: number[]; guardFistCurl?: number; guardReachFallback?: boolean; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
   }
 }
 
@@ -22,6 +22,12 @@ const JOINT_STRIDE = 49; // 12 quaternions + one hip lift, Int16 packed.
 type ClipName = keyof typeof MOCAP;
 type Clip = { n: number; data: Float32Array; duration: number; impactTime: number };
 type ArmBones = {
+  armL: THREE.Bone;
+  armR: THREE.Bone;
+  armEndL: THREE.Bone;
+  armEndR: THREE.Bone;
+  handControlL: THREE.Bone;
+  handControlR: THREE.Bone;
   upperL: THREE.Bone;
   foreL: THREE.Bone;
   upperR: THREE.Bone;
@@ -175,7 +181,10 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     doc.images[1].uri = ASSET_ROOT + 'textures/arms_metallicRoughness.png';
     doc.images[2].uri = ASSET_ROOT + 'textures/arms_normal.png';
     doc.buffers[0].uri = ASSET_ROOT + 'scene.bin';
-    doc.animations = (doc.animations ?? []).filter((a: { name?: string }) => a.name === 'Rig|AK_Idle');
+    // The source idle clip is an AK rifle-hold loop. Keeping it after removing the weapon
+    // makes the arms continue to aim/grip an invisible rifle. Combat uses the CMU clips below,
+    // so do not import or play the weapon-specific idle animation.
+    doc.animations = [];
 
     const loader = new GLTFLoader();
     const gltf = await loader.parseAsync(JSON.stringify(doc), ASSET_ROOT);
@@ -286,14 +295,18 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
     let cameraDebug = frameArmsCamera();
 
-    const animations = gltf.animations;
-    const idle = animations.find((clip) => clip.name === 'Rig|AK_Idle');
+    // No rifle idle action: the boxer guard is our new authored rest pose.
     const mixer = new THREE.AnimationMixer(model);
-    if (idle) mixer.clipAction(idle).play();
     mixer.update(0);
     model.updateMatrixWorld(true);
 
     const bones: ArmBones = {
+      armL: getBone(model, 'Arm_L_02'),
+      armR: getBone(model, 'Arm_R_08'),
+      armEndL: getBone(model, 'BoneTwist_01.L_end_064'),
+      armEndR: getBone(model, 'BoneTwist_01.R_end_065'),
+      handControlL: getBone(model, 'IK_Hand_Cntrl_L_015'),
+      handControlR: getBone(model, 'IK_Hand_Cntrl_R_036'),
       upperL: getBone(model, 'UpArm_L_03'),
       foreL: getBone(model, 'Forearm_L_04'),
       upperR: getBone(model, 'UpArm_R_09'),
@@ -336,8 +349,11 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const fingerFlexL = new THREE.Vector3(0, 0, 1);
     const fingerFlexR = new THREE.Vector3(0, 0, -1);
     const thumbFlex = new THREE.Vector3(0, 1, 0);
-    const fingerCurl = [0.14, 0.34, 0.32, 0.20];
-    const thumbCurl = [0.20, 0.26, 0.16];
+    // The previous values barely flexed the fingers (the fists looked like open grips).
+    // These joint angles create a compact boxing fist while leaving a natural knuckle arc.
+    const fingerCurl = [0.42, 0.82, 0.78, 0.62];
+    const thumbCurl = [0.40, 0.58, 0.46];
+    const guardFistCurl = 0.98;
     const applyFingerPose = (side: CinconHandSide, amount: number): void => {
       const list = side === 'L' ? bones.fingersL : bones.fingersR;
       const fingerAxis = side === 'L' ? fingerFlexL : fingerFlexR;
@@ -351,6 +367,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         list[i].quaternion.copy(base).multiply(tmp.setFromAxisAngle(axis, flex * amount));
       }
     };
+    const recoveryBones: THREE.Object3D[] = [bones.upperL,bones.foreL,bones.upperR,bones.foreR,bones.handL,bones.handR];
     const recoveryFrom = new Map<THREE.Object3D, THREE.Quaternion>();
     let recoveryProgress = 1;
     let animationState: 'idle' | 'playing' | 'recovering' = 'idle';
@@ -367,7 +384,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
     const measureRestPoseError = (): number => {
       let error = 0;
-      for (const bone of measuredPoseNodes) {
+      for (const bone of [...controlledArmBones, bones.handL, bones.handR]) {
         const base = basePose.get(bone);
         if (base) error += 1 - Math.min(1, Math.abs(base.dot(bone.quaternion)));
       }
@@ -375,7 +392,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
     const beginRecovery = (): void => {
       recoveryFrom.clear();
-      for (const bone of controlled) recoveryFrom.set(bone, bone.quaternion.clone());
+      for (const bone of recoveryBones) recoveryFrom.set(bone, bone.quaternion.clone());
       recoveryProgress = 0;
       animationState = 'recovering';
       recoveryComplete = false;
@@ -385,7 +402,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (recoveryProgress >= 1) return;
       recoveryProgress = Math.min(1, recoveryProgress + dt / 0.20);
       const eased = recoveryProgress * recoveryProgress * (3 - 2 * recoveryProgress);
-      for (const bone of controlled) {
+      for (const bone of recoveryBones) {
         const start = recoveryFrom.get(bone);
         const base = basePose.get(bone);
         if (start && base) bone.quaternion.copy(start).slerp(base, eased);
@@ -420,13 +437,105 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         bone.quaternion.copy(base).multiply(eased);
       }
       if (running) {
-        applyFingerPose(running.side, running.openPalm ? -0.92 : 0.82);
-        applyFingerPose(running.side === 'L' ? 'R' : 'L', 0);
+        applyFingerPose(running.side, running.openPalm ? -0.98 : guardFistCurl);
+        applyFingerPose(running.side === 'L' ? 'R' : 'L', guardFistCurl);
       } else {
-        applyFingerPose('L', 0);
-        applyFingerPose('R', 0);
+        applyFingerPose('L', guardFistCurl);
+        applyFingerPose('R', guardFistCurl);
       }
     };
+
+    type BoxerGuardArm = {
+      root: THREE.Bone;
+      tip: THREE.Bone;
+      handControl: THREE.Bone;
+      hand: THREE.Bone;
+      rootBase: THREE.Quaternion;
+      localDelta: THREE.Quaternion;
+      ndcX: number;
+      ndcY: number;
+      fallback: boolean;
+    };
+    const makeGuardArm = (root: THREE.Bone, tip: THREE.Bone, handControl: THREE.Bone, hand: THREE.Bone, ndcX: number, ndcY: number): BoxerGuardArm => {
+      model.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      const shoulder = root.getWorldPosition(new THREE.Vector3());
+      const wrist = tip.getWorldPosition(new THREE.Vector3());
+      const armVector = wrist.clone().sub(shoulder);
+      const armLength = Math.max(0.0001, armVector.length());
+      const cameraPosition = camera.getWorldPosition(new THREE.Vector3());
+      const cameraQuaternion = camera.getWorldQuaternion(new THREE.Quaternion());
+      const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      const tanH = tanV * camera.aspect;
+      const currentNdc = wrist.clone().project(camera);
+      const solveRay = (x: number, y: number): { target: THREE.Vector3; ray: THREE.Vector3 } | null => {
+        const ray = new THREE.Vector3(x * tanH, y * tanV, -1).applyQuaternion(cameraQuaternion).normalize();
+        const offset = cameraPosition.clone().sub(shoulder);
+        const b = offset.dot(ray);
+        const c = offset.lengthSq() - armLength * armLength;
+        const discriminant = b * b - c;
+        if (discriminant < 0) return null;
+        const rootDisc = Math.sqrt(discriminant);
+        const roots = [-b - rootDisc, -b + rootDisc].filter((distance) => distance > 0).sort((a, b) => a - b);
+        if (!roots.length) return null;
+        return { target: cameraPosition.clone().addScaledVector(ray, roots[0]), ray };
+      };
+      let x = ndcX, y = ndcY;
+      let solved: { target: THREE.Vector3; ray: THREE.Vector3 } | null = null;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        solved = solveRay(x, y);
+        if (solved) break;
+        // If a desired edge-of-screen fist is outside the arm's reach sphere, blend
+        // toward the current wrist projection until the camera ray becomes reachable.
+        x = THREE.MathUtils.lerp(x, currentNdc.x, 0.55);
+        y = THREE.MathUtils.lerp(y, currentNdc.y, 0.55);
+      }
+      const fallback = !solved;
+      const targetVector = solved ? solved.target.sub(shoulder) : armVector.clone();
+      const worldDelta = new THREE.Quaternion().setFromUnitVectors(armVector.normalize(), targetVector.normalize());
+      const parentWorld = root.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion();
+      const localDelta = parentWorld.clone().invert().multiply(worldDelta).multiply(parentWorld);
+      return { root, tip, handControl, hand, rootBase: root.quaternion.clone(), localDelta, ndcX: x, ndcY: y, fallback };
+    };
+    // Lead hand sits slightly lower and farther forward; rear hand protects the cheek.
+    // These are camera-space NDC targets, so the guard adapts to viewport aspect ratio.
+    const boxerGuard: BoxerGuardArm[] = [
+      makeGuardArm(bones.armL, bones.armEndL, bones.handControlL, bones.handL, -0.46, -0.28),
+      makeGuardArm(bones.armR, bones.armEndR, bones.handControlR, bones.handR, 0.46, -0.20)
+    ];
+    const applyBoxerGuardRoots = (): void => {
+      for (const guard of boxerGuard) guard.root.quaternion.copy(guard.localDelta).multiply(guard.rootBase);
+    };
+    const syncBoxerHandsToForearms = (): void => {
+      model.updateMatrixWorld(true);
+      for (const guard of boxerGuard) {
+        const wristPosition = guard.tip.getWorldPosition(new THREE.Vector3());
+        const wristWorld = guard.tip.getWorldQuaternion(new THREE.Quaternion());
+        const handBase = basePose.get(guard.hand) ?? new THREE.Quaternion();
+        const controlWorld = wristWorld.multiply(handBase.clone().invert());
+        const controlParent = guard.handControl.parent;
+        if (!controlParent) continue;
+        const parentWorld = controlParent.getWorldQuaternion(new THREE.Quaternion());
+        controlParent.updateMatrixWorld(true);
+        guard.handControl.position.copy(controlParent.worldToLocal(wristPosition));
+        guard.handControl.quaternion.copy(parentWorld.invert().multiply(controlWorld));
+      }
+      model.updateMatrixWorld(true);
+      if (window.__cinconArms) {
+        const left = bones.handL.getWorldPosition(new THREE.Vector3()).project(camera);
+        const right = bones.handR.getWorldPosition(new THREE.Vector3()).project(camera);
+        window.__cinconArms.guardMode = 'boxer';
+        window.__cinconArms.guardLeftNdc = [left.x, left.y, left.z].map((v) => +v.toFixed(3));
+        window.__cinconArms.guardRightNdc = [right.x, right.y, right.z].map((v) => +v.toFixed(3));
+        window.__cinconArms.guardFistCurl = guardFistCurl;
+        window.__cinconArms.guardReachFallback = boxerGuard.some((guard) => guard.fallback);
+      }
+    };
+    applyBoxerGuardRoots();
+    syncBoxerHandsToForearms();
+    applyFingerPose('L', guardFistCurl);
+    applyFingerPose('R', guardFistCurl);
+    model.updateMatrixWorld(true);
 
     let restartRenderLoop: (() => void) | null = null;
     const triggerImpact = (active: RunningMove, source: 'frame' | 'timer' | 'end'): void => {
@@ -508,6 +617,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const dt = Math.min(0.05, (now - lastFrame) / 1000);
       lastFrame = now;
       mixer.update(dt);
+      applyBoxerGuardRoots();
       if (running) {
         running.time += dt * running.speed;
         const active = running;
@@ -559,7 +669,13 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
           window.__cinconArms.animationProgress = motionProgress;
           window.__cinconArms.activeClip = activeClip;
         }
-      } else updateRecovery(dt);
+      } else {
+        updateRecovery(dt);
+        applyFingerPose('L', guardFistCurl);
+        applyFingerPose('R', guardFistCurl);
+      }
+      model.updateMatrixWorld(true);
+      syncBoxerHandsToForearms();
       model.updateMatrixWorld(true);
       renderer!.render(scene, camera);
       renderedFrames++;
