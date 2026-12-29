@@ -92,7 +92,7 @@ function mount(api: NobodyApi): void {
       const controller = await cinconEllerKur(root);
       hands = controller;
       if (armsDebug && window.__cinconArms) window.__cinconArms.hitTest = (move, side, onImpact) => controller.hit(move, side, onImpact);
-      controller.visible(api.durum.evre === 'isik');
+      controller.visible(armsDebug || api.durum.evre === 'isik');
       if (pendingHit) {
         const queued = pendingHit;
         pendingHit = null;
@@ -187,7 +187,7 @@ function mount(api: NobodyApi): void {
       status.className = 'ready';
     } else if (['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(phase)) {
       ready = false;
-      hands?.visible(false);
+      hands?.visible(armsDebug);
       const detail = document.documentElement.dataset.cinconGpuError;
       status.textContent = detail ? ('GPU: ' + detail.slice(0, 115)) : 'WebGPU yüzü başlatılamadı. Chrome / Edge ve donanım hızlandırmayı kontrol et.';
       status.title = detail || 'WebGPU yüzü başlatılamadı';
