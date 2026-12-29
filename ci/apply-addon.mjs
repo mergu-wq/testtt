@@ -19,7 +19,7 @@ for (const asset of ['eller.ts', 'mocap.ts']) {
 const packageJson = JSON.parse(await read('package.json'));
 packageJson.dependencies ||= {};
 packageJson.dependencies.three = '0.180.0';
-await write('package.json', JSON.stringify(packageJson, null, 2) + '\\n');
+await write('package.json', JSON.stringify(packageJson, null, 2) + '\n');
 const lockUpdate = spawnSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: root, stdio: 'inherit', shell: false });
 if (lockUpdate.error) throw lockUpdate.error;
 if (lockUpdate.status !== 0) throw new Error('Could not update the Nobody lockfile with Three.js.');
