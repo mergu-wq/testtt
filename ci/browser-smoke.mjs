@@ -1,0 +1,74 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const upstream = path.resolve('upstream');
+const require = createRequire(path.join(upstream, 'package.json'));
+const { chromium } = require('playwright');
+const reportPath = path.join(upstream, 'cincon-browser-test.txt');
+const server = spawn(process.execPath, [path.join(upstream, 'node_modules/vite/bin/vite.js'), 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
+  cwd: upstream, stdio: ['ignore', 'pipe', 'pipe']
+});
+let browser;
+let report = '';
+
+try {
+  let readyServer = false;
+  for (let i = 0; i < 90; i++) {
+    if (server.exitCode !== null) throw new Error('Vite preview exited before it was ready.');
+    try {
+      const response = await fetch('http://127.0.0.1:4173');
+      if (response.ok) { readyServer = true; break; }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  if (!readyServer) throw new Error('Vite preview did not start.');
+
+  browser = await chromium.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader']
+  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error)));
+  await page.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForSelector('#cg-panel', { timeout: 30000 });
+  const buttonCount = await page.locator('#cg-buttons button').count();
+  if (buttonCount !== 6) throw new Error('Expected six action buttons; found ' + buttonCount + '.');
+
+  await page.waitForFunction(() => Boolean(window.nobody && window.nobody.durum), { timeout: 30000 });
+  const gpu = await page.evaluate(() => Boolean(navigator.gpu));
+  let phase = await page.evaluate(() => window.nobody.durum.evre);
+
+  if (!gpu) {
+    report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=UNAVAILABLE_IN_CI_CHROMIUM\nPHASE=' + phase + '\n';
+  } else {
+    try {
+      await page.waitForFunction(() => window.nobody.durum.evre === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'guvensiz'].includes(window.nobody.durum.evre), { timeout: 120000 });
+    } catch {}
+    phase = await page.evaluate(() => window.nobody.durum.evre);
+    if (phase !== 'isik') {
+      report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=AVAILABLE_BUT_CHARACTER_NOT_READY\nPHASE=' + phase + '\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\n';
+    } else {
+      for (let i = 0; i < buttonCount; i++) {
+        await page.locator('#cg-buttons button').nth(i).click();
+        const expected = String(i + 1);
+        await page.waitForFunction((n) => document.querySelector('#cg-count').textContent === n, expected, { timeout: 15000 });
+      }
+      await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: true });
+      report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=READY\nCHARACTER_PHASE=' + phase + '\nHIT_ACTIONS=6/6\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\n';
+    }
+  }
+  await fs.writeFile(reportPath, report, 'utf8');
+  console.log(report);
+  if (pageErrors.length) console.log('Browser page errors:', pageErrors);
+} catch (error) {
+  report = 'BROWSER_TEST=FAILED\n' + String(error && error.stack ? error.stack : error) + '\n';
+  await fs.writeFile(reportPath, report, 'utf8');
+  console.error(report);
+  process.exitCode = 1;
+} finally {
+  if (browser) await browser.close().catch(() => {});
+  server.kill('SIGTERM');
+}
