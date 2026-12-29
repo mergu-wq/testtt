@@ -93,7 +93,6 @@ try {
       guardState.fistCurl < 0.9 || guardState.reachFallback) {
     throw new Error('First-person boxing guard is not correctly posed in front of the camera: ' + JSON.stringify(guardState));
   }
-  await page.screenshot({ path: path.join(upstream, 'cincon-boxer-guard.png'), fullPage: false, timeout: 20000 });
 
   const animationCases = [
     ['left', 'L', 'left:L'], ['right', 'R', 'right:R'], ['slap', 'L', 'slap:L'],
