@@ -634,7 +634,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (window.__cinconArms) window.__cinconArms.debug = cameraDebug;
     };
     window.addEventListener('resize', resize, { passive: true });
-    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (MIT), arms-only mesh', debug: cameraDebug, showTest: setVisible, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: cameraDebug, showTest: setVisible, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
 
     return {
       state: 'ready',
