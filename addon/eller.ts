@@ -1,0 +1,310 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MOCAP, MOCAP_FPS } from './mocap.js';
+
+export type CinconHandSide = 'L' | 'R';
+export type CinconMove = 'left' | 'right' | 'slap' | 'kick' | 'head' | 'nose';
+export interface CinconArmsController {
+  hit(move: CinconMove, side: CinconHandSide): void;
+  dispose(): void;
+  readonly state: 'loading' | 'ready' | 'failed';
+}
+declare global {
+  interface Window {
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string };
+  }
+}
+
+const ASSET_ROOT = 'https://raw.githubusercontent.com/Ayush-Mohanty/FPS-Arms-3D/main/Models/fps_ak-74m_animations/';
+const JOINT_STRIDE = 49; // 12 quaternions + one hip lift, Int16 packed.
+type ClipName = keyof typeof MOCAP;
+type Clip = { n: number; data: Float32Array; duration: number };
+type ArmBones = {
+  upperL: THREE.Bone;
+  foreL: THREE.Bone;
+  upperR: THREE.Bone;
+  foreR: THREE.Bone;
+  handL: THREE.Bone;
+  handR: THREE.Bone;
+  fingersL: THREE.Bone[];
+  fingersR: THREE.Bone[];
+};
+type BasePose = Map<THREE.Bone, THREE.Quaternion>;
+type RunningMove = { name: ClipName; time: number; side: CinconHandSide; openPalm: boolean; speed: number };
+
+const decoded = new Map<ClipName, Clip>();
+function decodeClip(name: ClipName): Clip {
+  const cached = decoded.get(name);
+  if (cached) return cached;
+  const source = MOCAP[name];
+  const binary = atob(source.data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const raw = new Int16Array(bytes.buffer);
+  const values = new Float32Array(raw.length);
+  for (let i = 0; i < raw.length; i++) values[i] = raw[i] / (i % JOINT_STRIDE === JOINT_STRIDE - 1 ? 10000 : 32767);
+  const clip = { n: source.n, data: values, duration: (source.n - 1) / MOCAP_FPS };
+  decoded.set(name, clip);
+  return clip;
+}
+
+function sampleQuaternion(clip: Clip, frame: number, joint: number, out: THREE.Quaternion): THREE.Quaternion {
+  const f = Math.max(0, Math.min(clip.n - 1, frame));
+  const aFrame = Math.floor(f);
+  const bFrame = Math.min(clip.n - 1, aFrame + 1);
+  const w = f - aFrame;
+  const offsetA = aFrame * JOINT_STRIDE + joint * 4;
+  const offsetB = bFrame * JOINT_STRIDE + joint * 4;
+  const d = clip.data;
+  let sign = 1;
+  if (d[offsetA] * d[offsetB] + d[offsetA + 1] * d[offsetB + 1] + d[offsetA + 2] * d[offsetB + 2] + d[offsetA + 3] * d[offsetB + 3] < 0) sign = -1;
+  const x = d[offsetA] * (1 - w) + sign * d[offsetB] * w;
+  const y = d[offsetA + 1] * (1 - w) + sign * d[offsetB + 1] * w;
+  const z = d[offsetA + 2] * (1 - w) + sign * d[offsetB + 2] * w;
+  const q = d[offsetA + 3] * (1 - w) + sign * d[offsetB + 3] * w;
+  return out.set(x, y, z, q).normalize();
+}
+
+function getBone(root: THREE.Object3D, name: string): THREE.Bone {
+  const node = root.getObjectByName(name);
+  if (!node || !(node as THREE.Bone).isBone) throw new Error('FPS arms rig is missing bone ' + name);
+  return node as THREE.Bone;
+}
+
+function getFingerBones(root: THREE.Object3D, side: CinconHandSide): THREE.Bone[] {
+  const stems = side === 'L'
+    ? ['Bone_L.004_017','Bone_L.005_018','Bone_L.006_019','Bone_L.007_020','Bone_L.008_021','Bone_L.009_022','Bone_L.010_023','Bone_L.011_024','Bone_L.012_025','Bone_L.013_026','Bone_L.014_027','Bone_L.015_028','Bone_L.016_029','Bone_L.017_030','Bone_L.018_031','Bone_L.019_032','Bone_L.020_033','Bone_L.021_034','Bone_L.022_035']
+    : ['Bone_R.004_038','Bone_R.005_039','Bone_R.006_040','Bone_R.007_041','Bone_R.008_042','Bone_R.009_043','Bone_R.010_044','Bone_R.011_045','Bone_R.012_046','Bone_R.013_047','Bone_R.014_048','Bone_R.015_049','Bone_R.016_050','Bone_R.017_051','Bone_R.018_052','Bone_R.019_053','Bone_R.020_054','Bone_R.021_055','Bone_R.022_056'];
+  return stems.map((name) => root.getObjectByName(name)).filter((node): node is THREE.Bone => Boolean(node && (node as THREE.Bone).isBone));
+}
+
+function clipFor(move: CinconMove, side: CinconHandSide): { name: ClipName; openPalm: boolean; speed: number } {
+  switch (move) {
+    case 'left': return { name: 'jab', openPalm: false, speed: 1.0 };
+    case 'right': return { name: 'cross', openPalm: false, speed: 1.0 };
+    case 'nose': return { name: side === 'L' ? 'jab' : 'cross', openPalm: false, speed: 0.88 };
+    case 'slap': return { name: side === 'L' ? 'jab' : 'cross', openPalm: true, speed: 0.9 };
+    case 'kick': return { name: 'frontkick', openPalm: false, speed: 1.0 };
+    case 'head': return { name: 'power', openPalm: false, speed: 0.92 };
+  }
+}
+
+export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsController> {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'cincon-arms-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:35;opacity:0;transition:opacity .25s ease';
+  host.append(canvas);
+  window.__cinconArms = { state: 'loading', lastMove: '', model: 'FPS-Arms-3D / arms mesh only' };
+
+  let renderer: THREE.WebGLRenderer | undefined;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.enabled = false;
+
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xfff4e8, 0x27242b, 1.5));
+    const key = new THREE.DirectionalLight(0xffe6cf, 2.15);
+    key.position.set(-1.6, 2.8, 3.4);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xd8e5ff, 0.62);
+    fill.position.set(2.4, 0.8, -2.0);
+    scene.add(fill);
+
+    // Keep only the independent arms mesh from the source glTF. The AK and magazine,
+    // their textures, and their mesh primitives are removed before GLTFLoader parses it.
+    const response = await fetch(ASSET_ROOT + 'scene.gltf', { mode: 'cors', credentials: 'omit', cache: 'force-cache' });
+    if (!response.ok) throw new Error('FPS arm model download failed: HTTP ' + response.status);
+    const doc = await response.json() as Record<string, any>;
+    if (!doc.meshes?.[0] || !doc.images?.[0]) throw new Error('FPS arm glTF does not contain the arms mesh and skin texture.');
+    doc.meshes = [doc.meshes[0]];
+    for (const node of doc.nodes ?? []) if (typeof node.mesh === 'number' && node.mesh !== 0) delete node.mesh;
+    doc.materials = [doc.materials[0]];
+    doc.materials[0].normalTexture = undefined;
+    doc.materials[0].pbrMetallicRoughness.metallicFactor = 0.0;
+    doc.materials[0].pbrMetallicRoughness.roughnessFactor = 0.68;
+    delete doc.materials[0].pbrMetallicRoughness.metallicRoughnessTexture;
+    doc.textures = [doc.textures[0]];
+    doc.images = [doc.images[0]];
+    doc.images[0].uri = ASSET_ROOT + 'textures/arms_baseColor.png';
+    doc.buffers[0].uri = ASSET_ROOT + 'scene.bin';
+    doc.animations = (doc.animations ?? []).filter((a: { name?: string }) => a.name === 'Rig|AK_Idle');
+
+    const loader = new GLTFLoader();
+    const gltf = await loader.parseAsync(JSON.stringify(doc), ASSET_ROOT);
+    const model = gltf.scene;
+    model.scale.setScalar(0.01);
+    model.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const keep = mesh.name.toLowerCase().includes('arms');
+      mesh.visible = keep;
+      if (!keep) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        const mat = material as THREE.MeshStandardMaterial;
+        mat.roughness = 0.68;
+        mat.metalness = 0;
+        mat.envMapIntensity = 0.8;
+        if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+        mat.needsUpdate = true;
+      }
+    });
+    scene.add(model);
+    model.updateMatrixWorld(true);
+
+    const anchor = model.getObjectByName('Camera');
+    const camera = new THREE.PerspectiveCamera(58, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.01, 25);
+    if (anchor) {
+      const position = anchor.getWorldPosition(new THREE.Vector3());
+      const rotation = anchor.getWorldQuaternion(new THREE.Quaternion());
+      camera.position.copy(position);
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(rotation).normalize();
+      camera.lookAt(position.clone().add(forward));
+    } else {
+      camera.position.set(0, 0.22, -0.12);
+      camera.lookAt(0, 0.18, 0.6);
+    }
+    camera.updateProjectionMatrix();
+
+    const animations = gltf.animations;
+    const idle = animations.find((clip) => clip.name === 'Rig|AK_Idle');
+    const mixer = new THREE.AnimationMixer(model);
+    if (idle) mixer.clipAction(idle).play();
+    mixer.update(0);
+    model.updateMatrixWorld(true);
+
+    const bones: ArmBones = {
+      upperL: getBone(model, 'UpArm_L_03'),
+      foreL: getBone(model, 'Forearm_L_04'),
+      upperR: getBone(model, 'UpArm_R_09'),
+      foreR: getBone(model, 'Forearm_R_010'),
+      handL: getBone(model, 'Hand_L_016'),
+      handR: getBone(model, 'Hand_R_037'),
+      fingersL: getFingerBones(model, 'L'),
+      fingersR: getFingerBones(model, 'R')
+    };
+    const controlled: THREE.Bone[] = [bones.upperL,bones.foreL,bones.upperR,bones.foreR,bones.handL,bones.handR,...bones.fingersL,...bones.fingersR];
+    const basePose: BasePose = new Map(controlled.map((bone) => [bone, bone.quaternion.clone()]));
+    const frameQ = [new THREE.Quaternion(),new THREE.Quaternion(),new THREE.Quaternion(),new THREE.Quaternion()];
+    const baseMocap = new Map<ClipName, THREE.Quaternion[]>();
+    const loadBase = (name: ClipName): THREE.Quaternion[] => {
+      const old = baseMocap.get(name);
+      if (old) return old;
+      const clip = decodeClip(name);
+      const q = [0,1,2,3].map((joint) => sampleQuaternion(clip, 0, [4,5,6,7][joint], new THREE.Quaternion()));
+      baseMocap.set(name, q);
+      return q;
+    };
+    let running: RunningMove | null = null;
+    let lastMove = '';
+    let openAmount = 0;
+    let disposed = false;
+    let lastFrame = performance.now();
+    const identity = new THREE.Quaternion();
+    const tmp = new THREE.Quaternion();
+    const inv = new THREE.Quaternion();
+    const deltaL = new THREE.Quaternion();
+    const deltaR = new THREE.Quaternion();
+    const deltaElL = new THREE.Quaternion();
+    const deltaElR = new THREE.Quaternion();
+    const fingerAxis = new THREE.Vector3(1, 0, 0);
+    const applyFingerPose = (side: CinconHandSide, amount: number): void => {
+      const list = side === 'L' ? bones.fingersL : bones.fingersR;
+      for (let i = 0; i < list.length; i++) {
+        const base = basePose.get(list[i]);
+        if (!base) continue;
+        const digit = i < 16 ? 0.22 : 0.08;
+        list[i].quaternion.copy(base).multiply(tmp.setFromAxisAngle(fingerAxis, -digit * amount));
+      }
+    };
+    const applyMocap = (name: ClipName, t: number): void => {
+      const clip = decodeClip(name);
+      const bases = loadBase(name);
+      const qL = sampleQuaternion(clip,t*MOCAP_FPS,4,frameQ[0]);
+      const qEL = sampleQuaternion(clip,t*MOCAP_FPS,5,frameQ[1]);
+      const qR = sampleQuaternion(clip,t*MOCAP_FPS,6,frameQ[2]);
+      const qER = sampleQuaternion(clip,t*MOCAP_FPS,7,frameQ[3]);
+      deltaL.copy(bases[0]).invert().multiply(qL);
+      deltaElL.copy(bases[1]).invert().multiply(qEL);
+      deltaR.copy(bases[2]).invert().multiply(qR);
+      deltaElR.copy(bases[3]).invert().multiply(qER);
+      for (const [bone,base,delta] of [
+        [bones.upperL,basePose.get(bones.upperL),deltaL],
+        [bones.foreL,basePose.get(bones.foreL),deltaElL],
+        [bones.upperR,basePose.get(bones.upperR),deltaR],
+        [bones.foreR,basePose.get(bones.foreR),deltaElR]
+      ] as [THREE.Bone,THREE.Quaternion|undefined,THREE.Quaternion][]) {
+        if (!base) continue;
+        // The motion-capture rotations are local to the shoulder/elbow. A gentle
+        // blend keeps the imported FPS rig's camera calibration and hand proportions.
+        const eased = new THREE.Quaternion().slerp(delta, 0.82);
+        bone.quaternion.copy(base).multiply(eased);
+      }
+      if (running?.openPalm) {
+        applyFingerPose(running.side, 1);
+      } else {
+        applyFingerPose('L', 0);
+        applyFingerPose('R', 0);
+      }
+    };
+
+    const hit = (move: CinconMove, side: CinconHandSide): void => {
+      const config = clipFor(move, side);
+      running = { ...config, time: 0, side };
+      lastMove = move + ':' + side;
+      openAmount = config.openPalm ? 1 : 0;
+      if (window.__cinconArms) window.__cinconArms.lastMove = lastMove;
+    };
+    const render = (): void => {
+      if (disposed) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastFrame) / 1000);
+      lastFrame = now;
+      mixer.update(dt);
+      if (running) {
+        running.time += dt * running.speed;
+        const clip = decodeClip(running.name);
+        if (running.time > clip.duration) running = null;
+      }
+      if (running) applyMocap(running.name, running.time);
+      model.updateMatrixWorld(true);
+      renderer!.render(scene, camera);
+      requestAnimationFrame(render);
+    };
+
+    const resize = (): void => {
+      renderer!.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer!.setSize(window.innerWidth, window.innerHeight, false);
+      camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
+      camera.updateProjectionMatrix();
+    };
+    window.addEventListener('resize', resize, { passive: true });
+    canvas.style.opacity = '1';
+    requestAnimationFrame(render);
+    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh' };
+
+    return {
+      state: 'ready',
+      hit,
+      dispose(): void {
+        disposed = true;
+        window.removeEventListener('resize', resize);
+        renderer?.dispose();
+        canvas.remove();
+      }
+    };
+  } catch (error) {
+    renderer?.dispose();
+    canvas.remove();
+    const message = error instanceof Error ? error.message : String(error);
+    window.__cinconArms = { state: 'failed', lastMove: '', model: 'FPS-Arms-3D', error: message };
+    throw error;
+  }
+}
