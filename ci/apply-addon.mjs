@@ -14,6 +14,8 @@ await fs.writeFile(path.join(root, 'src/cincon/oyun.ts'), addon, 'utf8');
 // loads it from the same origin (no runtime GitHub/CORS dependency).
 const armsPublic = path.join(root, 'public', 'cincon-arms');
 await fs.mkdir(path.join(armsPublic, 'textures'), { recursive: true });
+const armsLicense = await fs.readFile('licenses/FPS-Arms-3D-MIT.txt');
+await fs.writeFile(path.join(armsPublic, 'LICENSE.txt'), armsLicense);
 const armsSource = 'https://raw.githubusercontent.com/Ayush-Mohanty/FPS-Arms-3D/main/Models/fps_ak-74m_animations/';
 for (const item of [
   ['scene.gltf', 'scene.gltf'],
