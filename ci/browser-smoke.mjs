@@ -195,6 +195,8 @@ try {
     'ANIMATION_POSES=' + JSON.stringify(animationReports),
     'WEBGPU=' + (gpu ? 'AVAILABLE' : 'UNAVAILABLE'),
     'PHASE=' + phase,
+    'GPU_ERROR=' + JSON.stringify(gpuError),
+    'WORKER_PROGRESS=' + JSON.stringify(workerProgress),
     'FACE_INTEGRATION=' + integrationResult,
     'PAGE_ERRORS=' + JSON.stringify(pageErrors),
     'DIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80))
