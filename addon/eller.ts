@@ -76,8 +76,10 @@ function getRigNode(root: THREE.Object3D, name: string): THREE.Object3D | undefi
   if (found) return found;
   root.traverse((object) => {
     if (found) return;
-    const mesh = object as THREE.SkinnedMesh;
-    if (mesh.isSkinnedMesh) found = mesh.skeleton.bones.find((bone) => bone.name === name);
+    // GLTFLoader may keep some joints only in the SkinnedMesh skeleton rather than
+    // exposing them through the visible scene graph. Read the skeleton structurally.
+    const skeleton = (object as THREE.SkinnedMesh).skeleton;
+    if (skeleton?.bones) found = skeleton.bones.find((bone) => bone.name === name);
   });
   return found;
 }
@@ -94,7 +96,18 @@ function getFingerBones(root: THREE.Object3D, side: CinconHandSide): THREE.Objec
     : ['Bone_R.004_038','Bone_R.005_039','Bone_R.006_040','Bone_R.007_041','Bone_R.008_042','Bone_R.009_043','Bone_R.010_044','Bone_R.011_045','Bone_R.012_046','Bone_R.013_047','Bone_R.014_048','Bone_R.015_049','Bone_R.016_050','Bone_R.017_051','Bone_R.018_052','Bone_R.019_053','Bone_R.020_054','Bone_R.021_055','Bone_R.022_056'];
   return stems.map((name) => {
     const node = getRigNode(root, name);
-    if (!node) throw new Error('FPS arms rig is missing finger joint ' + name);
+    if (!node) {
+      const visibleNames: string[] = [];
+      const skeletonNames: string[] = [];
+      root.traverse((object) => {
+        if (object.name.includes('Bone_' + side)) visibleNames.push(object.name + ':' + object.type);
+        const skeleton = (object as THREE.SkinnedMesh).skeleton;
+        if (skeleton?.bones) {
+          for (const bone of skeleton.bones) if (bone.name.includes('Bone_' + side)) skeletonNames.push(bone.name);
+        }
+      });
+      throw new Error('FPS arms rig is missing finger joint ' + name + '; scene=' + visibleNames.slice(0, 30).join(',') + '; skeleton=' + skeletonNames.slice(0, 30).join(','));
+    }
     return node;
   });
 }
