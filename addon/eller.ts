@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; hitTest?: (move: CinconMove, side: CinconHandSide) => void };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; hitTest?: (move: CinconMove, side: CinconHandSide) => void };
   }
 }
 
@@ -165,26 +165,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (mesh.isMesh && mesh.visible) armsBounds.expandByObject(mesh);
     });
     if (armsBounds.isEmpty()) throw new Error('FPS arms mesh has empty bounds.');
-
     const armsCenter = armsBounds.getCenter(new THREE.Vector3());
     const armsSize = armsBounds.getSize(new THREE.Vector3());
-    const anchor = model.getObjectByName('Camera');
-    const camera = new THREE.PerspectiveCamera(58, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.01, 25);
-
-    // Preserve the author's FPS camera orientation, but calculate a distance that fits
-    // the complete arms mesh inside the actual viewport. The exported helper is about
-    // half a metre from the skinned mesh, which clipped almost every projected corner.
-    const forward = anchor
-      ? new THREE.Vector3(0, 0, -1).applyQuaternion(anchor.getWorldQuaternion(new THREE.Quaternion())).normalize()
-      : new THREE.Vector3(0, -0.76, 0.65).normalize();
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), forward)).normalize();
-    let up = new THREE.Vector3().crossVectors(right, forward).normalize();
-    if (up.y < 0) up.negate();
-    const verticalFov = THREE.MathUtils.degToRad(camera.fov);
-    const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
-    const tanV = Math.tan(verticalFov / 2);
-    const tanH = Math.tan(horizontalFov / 2);
-    let requiredDistance = 0;
     const corners: THREE.Vector3[] = [];
     for (let i = 0; i < 8; i++) {
       corners.push(new THREE.Vector3(
@@ -193,35 +175,11 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         i & 4 ? armsBounds.max.z : armsBounds.min.z
       ));
     }
-    for (const corner of corners) {
-      const relative = corner.clone().sub(armsCenter);
-      const depth = relative.dot(forward);
-      const x = Math.abs(relative.dot(right));
-      const y = Math.abs(relative.dot(up));
-      requiredDistance = Math.max(requiredDistance, x / tanH - depth, y / tanV - depth);
-    }
-    const cameraDistance = Math.max(1.9, requiredDistance * 1.18 + 0.12);
-    // Move the complete pair of arms slightly towards the lower half of the image,
-    // leaving the central face unobstructed.
-    const lookTarget = armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
-    camera.position.copy(lookTarget).addScaledVector(forward, -cameraDistance);
-    camera.lookAt(lookTarget);
-    camera.updateProjectionMatrix();
-
-
-    camera.updateMatrixWorld(true);
-    model.updateMatrixWorld(true);
-    const modelBounds = armsBounds;
-    const modelCenter = modelBounds.getCenter(new THREE.Vector3());
-    const modelSize = modelBounds.getSize(new THREE.Vector3());
-    const projectedCenter = modelCenter.clone().project(camera);
-    const projectedCorners: number[][] = corners.map((corner) => {
-      const projected = corner.clone().project(camera);
-      return [+projected.x.toFixed(3), +projected.y.toFixed(3), +projected.z.toFixed(3)];
-    });
-    const fitInsideViewport = projectedCorners.every((corner) =>
-      corner[0] >= -1.02 && corner[0] <= 1.02 && corner[1] >= -1.02 && corner[1] <= 1.02 && corner[2] >= 0 && corner[2] <= 1
-    );
+    const anchor = model.getObjectByName('Camera');
+    const camera = new THREE.PerspectiveCamera(58, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.01, 25);
+    const forward = anchor
+      ? new THREE.Vector3(0, 0, -1).applyQuaternion(anchor.getWorldQuaternion(new THREE.Quaternion())).normalize()
+      : new THREE.Vector3(0, -0.76, 0.65).normalize();
     const meshSummary: Array<Record<string, unknown>> = [];
     model.traverse((object) => {
       const mesh = object as THREE.Mesh;
@@ -234,18 +192,55 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         bounds: [world.min.toArray(), world.max.toArray()]
       });
     });
-    const cameraDebug = {
-      position: camera.position.toArray(),
-      quaternion: camera.quaternion.toArray(),
-      center: modelCenter.toArray(),
-      size: modelSize.toArray(),
-      projectedCenter: [projectedCenter.x, projectedCenter.y, projectedCenter.z],
-      projectedCorners,
-      cameraDistance,
-      fitInsideViewport,
-      meshCount: meshSummary.length,
-      meshes: meshSummary
+    const frameArmsCamera = (): Record<string, unknown> => {
+      camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
+      camera.updateProjectionMatrix();
+      const right = forward.clone().cross(camera.up).normalize();
+      const up = right.clone().cross(forward).normalize();
+      const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      const tanH = tanV * camera.aspect;
+      let requiredDistance = 0;
+      for (const corner of corners) {
+        const relative = corner.clone().sub(armsCenter);
+        const depth = relative.dot(forward);
+        requiredDistance = Math.max(
+          requiredDistance,
+          Math.abs(relative.dot(right)) / tanH - depth,
+          Math.abs(relative.dot(up)) / tanV - depth
+        );
+      }
+      const cameraDistance = Math.max(1.9, requiredDistance * 1.18 + 0.12);
+      const lookTarget = armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
+      camera.position.copy(lookTarget).addScaledVector(forward, -cameraDistance);
+      camera.lookAt(lookTarget);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+      model.updateMatrixWorld(true);
+      const projectedCenter = armsCenter.clone().project(camera);
+      const projectedCorners = corners.map((corner) => {
+        const p = corner.clone().project(camera);
+        return [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)];
+      });
+      const fitInsideViewport = projectedCorners.every((p) =>
+        p[0] >= -1.02 && p[0] <= 1.02 &&
+        p[1] >= -1.02 && p[1] <= 1.02 &&
+        p[2] >= 0 && p[2] <= 1
+      );
+      return {
+        position: camera.position.toArray(),
+        quaternion: camera.quaternion.toArray(),
+        center: armsCenter.toArray(),
+        size: armsSize.toArray(),
+        projectedCenter: [projectedCenter.x, projectedCenter.y, projectedCenter.z],
+        projectedCorners,
+        cameraDistance,
+        fitInsideViewport,
+        meshCount: meshSummary.length,
+        meshes: meshSummary
+      };
     };
+    let cameraDebug = frameArmsCamera();
+
     const animations = gltf.animations;
     const idle = animations.find((clip) => clip.name === 'Rig|AK_Idle');
     const mixer = new THREE.AnimationMixer(model);
@@ -284,15 +279,41 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const deltaR = new THREE.Quaternion();
     const deltaElL = new THREE.Quaternion();
     const deltaElR = new THREE.Quaternion();
-    const fingerAxis = new THREE.Vector3(1, 0, 0);
+    const fingerFlexL = new THREE.Vector3(0, 0, 1);
+    const fingerFlexR = new THREE.Vector3(0, 0, -1);
+    const thumbFlex = new THREE.Vector3(0, 1, 0);
+    const fingerCurl = [0.14, 0.34, 0.32, 0.20];
+    const thumbCurl = [0.20, 0.26, 0.16];
     const applyFingerPose = (side: CinconHandSide, amount: number): void => {
       const list = side === 'L' ? bones.fingersL : bones.fingersR;
+      const fingerAxis = side === 'L' ? fingerFlexL : fingerFlexR;
       for (let i = 0; i < list.length; i++) {
         const base = basePose.get(list[i]);
         if (!base) continue;
-        const digit = i < 16 ? 0.22 : 0.08;
-        list[i].quaternion.copy(base).multiply(tmp.setFromAxisAngle(fingerAxis, -digit * amount));
+        const isThumb = i >= 16;
+        const segment = isThumb ? i - 16 : i % 4;
+        const axis = isThumb ? thumbFlex : fingerAxis;
+        const flex = isThumb ? thumbCurl[segment] : fingerCurl[segment];
+        list[i].quaternion.copy(base).multiply(tmp.setFromAxisAngle(axis, flex * amount));
       }
+    };
+    const recoveryFrom = new Map<THREE.Bone, THREE.Quaternion>();
+    let recoveryProgress = 1;
+    const beginRecovery = (): void => {
+      recoveryFrom.clear();
+      for (const bone of controlled) recoveryFrom.set(bone, bone.quaternion.clone());
+      recoveryProgress = 0;
+    };
+    const updateRecovery = (dt: number): void => {
+      if (recoveryProgress >= 1) return;
+      recoveryProgress = Math.min(1, recoveryProgress + dt / 0.20);
+      const eased = recoveryProgress * recoveryProgress * (3 - 2 * recoveryProgress);
+      for (const bone of controlled) {
+        const start = recoveryFrom.get(bone);
+        const base = basePose.get(bone);
+        if (start && base) bone.quaternion.copy(start).slerp(base, eased);
+      }
+      if (recoveryProgress >= 1) recoveryFrom.clear();
     };
     const applyMocap = (name: ClipName, t: number): void => {
       const clip = decodeClip(name);
@@ -317,8 +338,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         const eased = new THREE.Quaternion().slerp(delta, 0.82);
         bone.quaternion.copy(base).multiply(eased);
       }
-      if (running?.openPalm) {
-        applyFingerPose(running.side, 1);
+      if (running) {
+        applyFingerPose(running.side, running.openPalm ? -0.92 : 0.82);
+        applyFingerPose(running.side === 'L' ? 'R' : 'L', 0);
       } else {
         applyFingerPose('L', 0);
         applyFingerPose('R', 0);
@@ -328,47 +350,62 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const hit = (move: CinconMove, side: CinconHandSide): void => {
       const config = clipFor(move, side);
       running = { ...config, time: 0, side };
+      recoveryFrom.clear();
+      recoveryProgress = 1;
       lastMove = move + ':' + side;
       if (window.__cinconArms) window.__cinconArms.lastMove = lastMove;
     };
+    let frameHandle = 0;
+    let loopActive = false;
     const render = (): void => {
-      if (disposed) return;
+      if (disposed) { loopActive = false; frameHandle = 0; return; }
+      if (canvas.style.opacity === '0') { loopActive = false; frameHandle = 0; return; }
       const now = performance.now();
-      // The face uses WebGPU. Do not spend a second GPU pass while this overlay is hidden.
-      if (canvas.style.opacity !== '0') {
-        const dt = Math.min(0.05, (now - lastFrame) / 1000);
-        lastFrame = now;
-        mixer.update(dt);
-        if (running) {
-          running.time += dt * running.speed;
-          const clip = decodeClip(running.name);
-          if (running.time > clip.duration) running = null;
+      const dt = Math.min(0.05, (now - lastFrame) / 1000);
+      lastFrame = now;
+      mixer.update(dt);
+      if (running) {
+        running.time += dt * running.speed;
+        const clip = decodeClip(running.name);
+        if (running.time > clip.duration) {
+          running = null;
+          beginRecovery();
         }
-        if (running) applyMocap(running.name, running.time);
-        model.updateMatrixWorld(true);
-        renderer!.render(scene, camera);
-      } else {
-        lastFrame = now;
       }
-      requestAnimationFrame(render);
+      if (running) applyMocap(running.name, running.time);
+      else updateRecovery(dt);
+      model.updateMatrixWorld(true);
+      renderer!.render(scene, camera);
+      frameHandle = requestAnimationFrame(render);
     };
-
+    const setVisible = (show: boolean): void => {
+      canvas.style.opacity = show ? '1' : '0';
+      if (!show) {
+        if (frameHandle) cancelAnimationFrame(frameHandle);
+        frameHandle = 0;
+        loopActive = false;
+      } else if (!loopActive && !disposed) {
+        loopActive = true;
+        lastFrame = performance.now();
+        frameHandle = requestAnimationFrame(render);
+      }
+    };
     const resize = (): void => {
       renderer!.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer!.setSize(window.innerWidth, window.innerHeight, false);
-      camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
-      camera.updateProjectionMatrix();
+      cameraDebug = frameArmsCamera();
+      if (window.__cinconArms) window.__cinconArms.debug = cameraDebug;
     };
     window.addEventListener('resize', resize, { passive: true });
-    requestAnimationFrame(render);
-    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug, showTest: setVisible };
 
     return {
       state: 'ready',
       hit,
-      visible(show: boolean): void { canvas.style.opacity = show ? '1' : '0'; },
+      visible: setVisible,
       dispose(): void {
         disposed = true;
+        if (frameHandle) cancelAnimationFrame(frameHandle);
         window.removeEventListener('resize', resize);
         renderer?.dispose();
         canvas.remove();
