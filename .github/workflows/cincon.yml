@@ -56,5 +56,6 @@ jobs:
             upstream/dist/
             upstream/cincon-browser-test.txt
             upstream/cincon-browser-smoke.png
+            upstream/cincon-boxer-guard.png
           if-no-files-found: warn
           retention-days: 7
