@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; hitTest?: (move: CinconMove, side: CinconHandSide) => void };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; hitTest?: (move: CinconMove, side: CinconHandSide) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string };
   }
 }
 
@@ -77,7 +77,7 @@ function getFingerBones(root: THREE.Object3D, side: CinconHandSide): THREE.Bone[
   const stems = side === 'L'
     ? ['Bone_L.004_017','Bone_L.005_018','Bone_L.006_019','Bone_L.007_020','Bone_L.008_021','Bone_L.009_022','Bone_L.010_023','Bone_L.011_024','Bone_L.012_025','Bone_L.013_026','Bone_L.014_027','Bone_L.015_028','Bone_L.016_029','Bone_L.017_030','Bone_L.018_031','Bone_L.019_032','Bone_L.020_033','Bone_L.021_034','Bone_L.022_035']
     : ['Bone_R.004_038','Bone_R.005_039','Bone_R.006_040','Bone_R.007_041','Bone_R.008_042','Bone_R.009_043','Bone_R.010_044','Bone_R.011_045','Bone_R.012_046','Bone_R.013_047','Bone_R.014_048','Bone_R.015_049','Bone_R.016_050','Bone_R.017_051','Bone_R.018_052','Bone_R.019_053','Bone_R.020_054','Bone_R.021_055','Bone_R.022_056'];
-  return stems.map((name) => root.getObjectByName(name)).filter((node): node is THREE.Bone => Boolean(node && (node as THREE.Bone).isBone));
+  return stems.map((name) => getBone(root, name));
 }
 
 function clipFor(move: CinconMove, side: CinconHandSide): { name: ClipName; openPalm: boolean; speed: number } {
@@ -272,6 +272,10 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
     let running: RunningMove | null = null;
     let lastMove = '';
+    let activeClip: ClipName | '' = '';
+    let motionFrames = 0;
+    let maxPoseDelta = 0;
+    let motionProgress = 0;
     let disposed = false;
     let lastFrame = performance.now();
     const tmp = new THREE.Quaternion();
@@ -279,6 +283,10 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const deltaR = new THREE.Quaternion();
     const deltaElL = new THREE.Quaternion();
     const deltaElR = new THREE.Quaternion();
+    // Reuse these objects in the render loop; avoid four temporary quaternion allocations per frame.
+    const easedRotations = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+    const controlledArmBones = [bones.upperL, bones.foreL, bones.upperR, bones.foreR];
+    const motionDeltas = [deltaL, deltaElL, deltaR, deltaElR];
     const fingerFlexL = new THREE.Vector3(0, 0, 1);
     const fingerFlexR = new THREE.Vector3(0, 0, -1);
     const thumbFlex = new THREE.Vector3(0, 1, 0);
@@ -326,16 +334,14 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       deltaElL.copy(bases[1]).invert().multiply(qEL);
       deltaR.copy(bases[2]).invert().multiply(qR);
       deltaElR.copy(bases[3]).invert().multiply(qER);
-      for (const [bone,base,delta] of [
-        [bones.upperL,basePose.get(bones.upperL),deltaL],
-        [bones.foreL,basePose.get(bones.foreL),deltaElL],
-        [bones.upperR,basePose.get(bones.upperR),deltaR],
-        [bones.foreR,basePose.get(bones.foreR),deltaElR]
-      ] as [THREE.Bone,THREE.Quaternion|undefined,THREE.Quaternion][]) {
+      for (let i = 0; i < controlledArmBones.length; i++) {
+        const bone = controlledArmBones[i];
+        const base = basePose.get(bone);
         if (!base) continue;
         // The motion-capture rotations are local to the shoulder/elbow. A gentle
         // blend keeps the imported FPS rig's camera calibration and hand proportions.
-        const eased = new THREE.Quaternion().slerp(delta, 0.82);
+        // Start from identity just as the old temporary quaternion did, but reuse storage.
+        const eased = easedRotations[i].identity().slerp(motionDeltas[i], 0.82);
         bone.quaternion.copy(base).multiply(eased);
       }
       if (running) {
@@ -350,10 +356,20 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const hit = (move: CinconMove, side: CinconHandSide): void => {
       const config = clipFor(move, side);
       running = { ...config, time: 0, side };
+      activeClip = config.name;
+      motionFrames = 0;
+      maxPoseDelta = 0;
+      motionProgress = 0;
       recoveryFrom.clear();
       recoveryProgress = 1;
       lastMove = move + ':' + side;
-      if (window.__cinconArms) window.__cinconArms.lastMove = lastMove;
+      if (window.__cinconArms) {
+        window.__cinconArms.lastMove = lastMove;
+        window.__cinconArms.activeClip = activeClip;
+        window.__cinconArms.animationFrames = 0;
+        window.__cinconArms.poseDelta = 0;
+        window.__cinconArms.animationProgress = 0;
+      }
     };
     let frameHandle = 0;
     let loopActive = false;
@@ -373,8 +389,23 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
           beginRecovery();
         }
       }
-      if (running) applyMocap(running.name, running.time);
-      else updateRecovery(dt);
+      if (running) {
+        applyMocap(running.name, running.time);
+        motionFrames++;
+        motionProgress = Math.min(1, running.time / Math.max(decodeClip(running.name).duration, 0.001));
+        let poseDelta = 0;
+        for (const bone of controlledArmBones) {
+          const base = basePose.get(bone);
+          if (base) poseDelta += 1 - Math.min(1, Math.abs(base.dot(bone.quaternion)));
+        }
+        maxPoseDelta = Math.max(maxPoseDelta, poseDelta);
+        if (window.__cinconArms) {
+          window.__cinconArms.animationFrames = motionFrames;
+          window.__cinconArms.poseDelta = maxPoseDelta;
+          window.__cinconArms.animationProgress = motionProgress;
+          window.__cinconArms.activeClip = activeClip;
+        }
+      } else updateRecovery(dt);
       model.updateMatrixWorld(true);
       renderer!.render(scene, camera);
       renderedFrames++;
@@ -402,7 +433,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (window.__cinconArms) window.__cinconArms.debug = cameraDebug;
     };
     window.addEventListener('resize', resize, { passive: true });
-    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug, showTest: setVisible };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug, showTest: setVisible, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '' };
 
     return {
       state: 'ready',
