@@ -41,6 +41,13 @@ try {
   });
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#cg-panel', { timeout: 30000 });
+
+  await page.waitForFunction(() => window.__cinconArms?.state === 'ready' || window.__cinconArms?.state === 'failed', null, { timeout: 150000 });
+  const armsInfo = await page.evaluate(() => window.__cinconArms || null);
+  if (!armsInfo || armsInfo.state !== 'ready') throw new Error('First-person arms model failed to load: ' + JSON.stringify(armsInfo));
+  const armsCanvas = page.locator('#cincon-arms-canvas');
+  if (await armsCanvas.count() !== 1) throw new Error('The first-person arms canvas was not mounted.');
+  await page.evaluate(() => { const canvas = document.querySelector('#cincon-arms-canvas'); if (canvas) canvas.style.opacity = '1'; });
   const buttonCount = await page.locator('#cg-buttons button').count();
   if (buttonCount !== 6) throw new Error('Expected six action buttons; found ' + buttonCount + '.');
 
@@ -49,7 +56,8 @@ try {
   let phase = await page.evaluate(() => window.nobody.durum.evre);
 
   if (!gpu) {
-    report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=UNAVAILABLE_IN_CI_CHROMIUM\nPHASE=' + phase + '\n';
+    await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: true });
+    report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nARMS_MODEL=READY\nWEBGPU=UNAVAILABLE_IN_CI_CHROMIUM\nPHASE=' + phase + '\n';
   } else {
     try {
       await page.waitForFunction(() => window.nobody?.durum.evre === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'guvensiz'].includes(window.nobody?.durum.evre ?? ''), null, { timeout: 120000 });
@@ -58,15 +66,17 @@ try {
     const gpuDetail = await page.evaluate(() => document.documentElement.dataset.cinconGpuError || '');
     const panelStatus = await page.locator('#cg-status').textContent().catch(() => '');
     if (phase !== 'isik') {
-      report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=AVAILABLE_BUT_CHARACTER_NOT_READY\nPHASE=' + phase + '\nGPU_ERROR=' + gpuDetail + '\nSTATUS=' + (panelStatus || '') + '\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\n';
+      await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: true });
+      report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nARMS_MODEL=READY\nWEBGPU=AVAILABLE_BUT_CHARACTER_NOT_READY\nPHASE=' + phase + '\nGPU_ERROR=' + gpuDetail + '\nSTATUS=' + (panelStatus || '') + '\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\n';
     } else {
       for (let i = 0; i < buttonCount; i++) {
         await page.locator('#cg-buttons button').nth(i).click();
         const expected = String(i + 1);
         await page.waitForFunction((n) => document.querySelector('#cg-count').textContent === n, expected, { timeout: 15000 });
+      await page.waitForFunction((n) => window.__cinconArms?.lastMove === n, ['left:L','right:R','slap:L','kick:R','head:L','nose:R'][i], { timeout: 5000 });
       }
       await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: true });
-      report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=READY\nCHARACTER_PHASE=' + phase + '\nHIT_ACTIONS=6/6\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\n';
+      report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nARMS_MODEL=READY\nWEBGPU=READY\nCHARACTER_PHASE=' + phase + '\nHIT_ACTIONS=6/6\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\n';
     }
   }
   await fs.writeFile(reportPath, report, 'utf8');
