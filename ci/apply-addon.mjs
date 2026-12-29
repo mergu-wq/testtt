@@ -62,26 +62,58 @@ await write('src/sayfa/ana.ts', main);
 
 let worker = await read('src/sayfa/sahne_isci.ts');
 const kolAnchor = "const KOL: Record<string, (s: Sahne, ...v: never[]) => unknown> = {";
-const kolInsert =
-  "\n  /** Cincon hit input routes directly into Nobody's original Huy reaction queue. */\n" +
-  "  cinconDarbe(s, bolge: 'yanak' | 'kulak' | 'burunucu' | 'cene' | 'alin', yan: 'L' | 'R', kuvvet: number) {\n" +
-  "    const olaylar = (s as unknown as { olaylar: unknown[] }).olaylar;\n" +
-  "    if (!Array.isArray(olaylar)) throw new Error('Nobody hit queue is unavailable.');\n" +
-  "    olaylar.push({ tur: 'saplak', bolge, yan, kuvvet: Math.max(0.1, Math.min(1, kuvvet)) });\n" +
-  "    return true;\n" +
-  "  },\n" +
-  /** Read the actual Huy output and saplak event log for integration diagnostics. */\n" +
-  "  cinconTepki(s) {\n" +
-  "    const q = s.hal?.c?.huy;\n" +
-  "    const dav = s as unknown as { davranis?: { c?: { huy?: { tutanak?: { t: number; ad: string }[] } } } };\n" +
-  "    const huy = dav.davranis?.c?.huy;\n" +
-  "    return { stress: q?.S ?? 0, head: s.hal?.bas ?? null, jaw: q?.cene ?? 0, blink: q?.kapak ?? [], muscles: Array.from(q?.kas ?? []), reactionCount: huy?.tutanak?.length ?? 0, lastReaction: huy?.tutanak?.at(-1) ?? null };\n" +
-  },";
+const kolInsert = [
+  "",
+  "  /** Cincon hit input routes directly into Nobody's original Huy reaction queue. */",
+  "  cinconDarbe(s, bolge: 'yanak' | 'kulak' | 'burunucu' | 'cene' | 'alin', yan: 'L' | 'R', kuvvet: number) {",
+  "    const olaylar = (s as unknown as { olaylar: unknown[] }).olaylar;",
+  "    if (!Array.isArray(olaylar)) throw new Error('Nobody hit queue is unavailable.');",
+  "    olaylar.push({ tur: 'saplak', bolge, yan, kuvvet: Math.max(0.1, Math.min(1, kuvvet)) });",
+  "    return true;",
+  "  },",
+  "  /** Read the actual Huy output and saplak event log for integration diagnostics. */",
+  "  cinconTepki(s) {",
+  "    const q = s.hal?.c?.huy;",
+  "    const dav = s as unknown as { davranis?: { c?: { huy?: { tutanak?: { t: number; ad: string }[] } } } };",
+  "    const huy = dav.davranis?.c?.huy;",
+  "    return { stress: q?.S ?? 0, head: s.hal?.bas ?? null, jaw: q?.cene ?? 0, blink: q?.kapak ?? [], muscles: Array.from(q?.kas ?? []), reactionCount: huy?.tutanak?.length ?? 0, lastReaction: huy?.tutanak?.at(-1) ?? null };",
+  "  },"
+].join('\n');
 if (!worker.includes(kolAnchor)) throw new Error('KOL action registry anchor not found; upstream source changed.');
 if (!worker.includes('cinconDarbe(s,')) worker = worker.replace(kolAnchor, kolAnchor + kolInsert);
 
 const startupProbeAnchor = "const gozle = <T>(p: Promise<T>): Promise<T> => Promise.race([p, gozHatP.then(() => p)]);";
-const startupProbe = "const cinconStartupProbe = (name: string, task: Promise<unknown>): void => {\n  const start = performance.now();\n  performance.mark(`cincon:startup:${name}:start`);\n  void task.then(() => {\n    performance.mark(`cincon:startup:${name}:ready`);\n    console.info('[CINCON_STARTUP_STAGE]', name, Math.round(performance.now() - start));\n  }, (error) => {\n    performance.mark(`cincon:startup:${name}:failed`);\n    console.error('[CINCON_STARTUP_STAGE_FAILED]', name, String(error));\n  });\n};\ncinconStartupProbe('initial-head', kafaP);\ncinconStartupProbe('initial-pipelines', ilkP);\ncinconStartupProbe('clothing', giysiP);\ncinconStartupProbe('face-maps', haritaP);\ncinconStartupProbe('hair', kilTakP);\ncinconStartupProbe('skin', deriP);\ncinconStartupProbe('eyes', gozEkP);\ncinconStartupProbe('tree', agacP);\ncinconStartupProbe('face-parts', Promise.all([kilTakP, deriP, gozEkP, agacP]));\ncinconStartupProbe('skin-pipelines', hazirMi);\ncinconStartupProbe('mouth', agizTak);\ncinconStartupProbe('soft-tissue', alanlar);\ncinconStartupProbe('age-hair', kilYas);\ncinconStartupProbe('age', yasP);\ncinconStartupProbe('tools', aletP);\ncinconStartupProbe('eyelid-mesh', yamaP);\ncinconStartupProbe('eye-pipelines', gozHatP);\ncinconStartupProbe('all-startup', hepsi);\n";
+const startupProbe = [
+  "const cinconStartupProbe = (name: string, task: Promise<unknown>): void => {",
+  "  const start = performance.now();",
+  "  performance.mark('cincon:startup:' + name + ':start');",
+  "  void task.then(() => {",
+  "    performance.mark('cincon:startup:' + name + ':ready');",
+  "    console.info('[CINCON_STARTUP_STAGE]', name, Math.round(performance.now() - start));",
+  "  }, (error) => {",
+  "    performance.mark('cincon:startup:' + name + ':failed');",
+  "    console.error('[CINCON_STARTUP_STAGE_FAILED]', name, String(error));",
+  "  });",
+  "};",
+  "cinconStartupProbe('initial-head', kafaP);",
+  "cinconStartupProbe('initial-pipelines', ilkP);",
+  "cinconStartupProbe('clothing', giysiP);",
+  "cinconStartupProbe('face-maps', haritaP);",
+  "cinconStartupProbe('hair', kilTakP);",
+  "cinconStartupProbe('skin', deriP);",
+  "cinconStartupProbe('eyes', gozEkP);",
+  "cinconStartupProbe('tree', agacP);",
+  "cinconStartupProbe('face-parts', Promise.all([kilTakP, deriP, gozEkP, agacP]));",
+  "cinconStartupProbe('skin-pipelines', hazirMi);",
+  "cinconStartupProbe('mouth', agizTak);",
+  "cinconStartupProbe('soft-tissue', alanlar);",
+  "cinconStartupProbe('age-hair', kilYas);",
+  "cinconStartupProbe('age', yasP);",
+  "cinconStartupProbe('tools', aletP);",
+  "cinconStartupProbe('eyelid-mesh', yamaP);",
+  "cinconStartupProbe('eye-pipelines', gozHatP);",
+  "cinconStartupProbe('all-startup', hepsi);"
+].join('\n') + '\n';
 if (!worker.includes(startupProbeAnchor)) throw new Error('Startup probe anchor not found; upstream source changed.');
 if (!worker.includes("cinconStartupProbe('all-startup'")) worker = worker.replace(startupProbeAnchor, startupProbe + startupProbeAnchor);
 await write('src/sayfa/sahne_isci.ts', worker);
