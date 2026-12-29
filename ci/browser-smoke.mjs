@@ -198,7 +198,7 @@ try {
   const workerProgress = await Promise.all(workerContexts.map(async (worker, index) => {
     try {
       const state = await worker.evaluate(() => ({
-        marks: performance.getEntriesByType('mark').map((entry) => entry.name).filter((name) => name.startsWith('an ')),
+        marks: performance.getEntriesByType('mark').map((entry) => entry.name).filter((name) => name.startsWith('an ') || name.startsWith('cincon:startup:')),
         now: Math.round(performance.now()),
         errors: performance.getEntriesByType('measure').map((entry) => entry.name)
       }));
@@ -253,7 +253,30 @@ try {
     if (contactProbe.calls !== buttonCount || contactProbe.early !== 0) {
       throw new Error('Face hit timing mismatch: ' + JSON.stringify(contactProbe));
     }
-    integrationResult = 'PASS: 6/6 UI hit actions reached Nobody after arm contact';
+    const beforeReaction = await page.evaluate(() => window.nobody.cagri('cinconTepki'));
+    await page.evaluate(() => window.nobody.cagri('cinconDarbe', 'yanak', 'L', 0.9));
+    await page.waitForFunction(async (before) => {
+      const after = await window.nobody.cagri('cinconTepki');
+      const muscleDelta = Math.max(0, ...after.muscles.map((value, index) => Math.abs(value - (before.muscles[index] ?? 0))));
+      return after.reactionCount > before.reactionCount
+        && after.lastReaction?.ad === 'saplak'
+        && after.stress >= before.stress + 8
+        && muscleDelta >= 0.01;
+    }, beforeReaction, { polling: 100, timeout: 8000 });
+    const afterReaction = await page.evaluate(() => window.nobody.cagri('cinconTepki'));
+    const muscleDelta = Math.max(0, ...afterReaction.muscles.map((value, index) => Math.abs(value - (beforeReaction.muscles[index] ?? 0))));
+    if (afterReaction.reactionCount <= beforeReaction.reactionCount || afterReaction.lastReaction?.ad !== 'saplak'
+      || afterReaction.stress < beforeReaction.stress + 8 || muscleDelta < 0.01) {
+      throw new Error('Nobody Huy did not produce a measurable face reaction: ' + JSON.stringify({ before: beforeReaction, after: afterReaction, muscleDelta }));
+    }
+    integrationResult = JSON.stringify({
+      result: 'PASS: six UI hits reached Nobody after arm contact; one direct hit changed the live Huy face state',
+      uiHitCalls: contactProbe.calls,
+      earlyHitCalls: contactProbe.early,
+      before: { stress: beforeReaction.stress, head: beforeReaction.head, jaw: beforeReaction.jaw },
+      after: { stress: afterReaction.stress, head: afterReaction.head, jaw: afterReaction.jaw, reaction: afterReaction.lastReaction },
+      muscleDelta
+    });
   } else {
     integrationResult += ' (phase=' + phase + ', WebGPU=' + (gpu ? 'available' : 'unavailable') + ')';
   }
