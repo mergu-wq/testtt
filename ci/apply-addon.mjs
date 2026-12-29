@@ -98,7 +98,8 @@ const earlyWaitProbeFn = [
   "    performance.mark('cincon:wait:' + name + ':failed');",
   "    console.error('[CINCON_WAIT_STAGE_FAILED]', name, String(error));",
   "  });",
-  "};"
+  "};",
+  "performance.mark('cincon:wait:probe-installed');"
 ].join('\n') + '\n';
 const faceAssetsAnchor = "const [G] = await Promise.all([giysiP, haritaP]);";
 const faceAssetsProbe = earlyWaitProbeFn + "cinconWaitProbe('clothing', giysiP);\ncinconWaitProbe('face-maps', haritaP);\ncinconWaitProbe('clothing-and-maps', Promise.all([giysiP, haritaP]));\n" + faceAssetsAnchor;
