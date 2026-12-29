@@ -71,7 +71,7 @@ try {
       await page.waitForFunction((n) => window.__cinconArms?.lastMove === n, ['left:L','right:R','slap:L','kick:R','head:L','nose:R'][i], { timeout: 5000 });
     }
     await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: true });
-    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nWEBGPU=READY\\nCHARACTER_PHASE=' + phase + '\\nHIT_ACTIONS=6/6\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\n';
+    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nARMS_DEBUG=' + JSON.stringify(armsInfo?.debug || {}) + '\\nWEBGPU=READY\\nCHARACTER_PHASE=' + phase + '\\nHIT_ACTIONS=6/6\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\n';
   }
   await fs.writeFile(reportPath, report, 'utf8');
   console.log(report);
