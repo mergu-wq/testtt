@@ -446,66 +446,138 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
 
     type BoxerGuardArm = {
-      root: THREE.Bone;
+      upper: THREE.Bone;
+      fore: THREE.Bone;
       tip: THREE.Bone;
       handControl: THREE.Bone;
       hand: THREE.Bone;
-      rootBase: THREE.Quaternion;
-      localDelta: THREE.Quaternion;
-      ndcX: number;
-      ndcY: number;
+      target: THREE.Vector3;
+      targetNdc: [number, number];
+      upperLength: number;
+      foreLength: number;
       fallback: boolean;
     };
-    const makeGuardArm = (root: THREE.Bone, tip: THREE.Bone, handControl: THREE.Bone, hand: THREE.Bone, ndcX: number, ndcY: number): BoxerGuardArm => {
+    const rotateBoneWorldVector = (bone: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3): void => {
+      const parentWorld = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion();
+      const boneWorld = bone.getWorldQuaternion(new THREE.Quaternion());
+      const deltaWorld = new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+      const nextWorld = deltaWorld.multiply(boneWorld);
+      bone.quaternion.copy(parentWorld.invert().multiply(nextWorld));
+      model.updateMatrixWorld(true);
+    };
+    const makeGuardArm = (
+      upper: THREE.Bone,
+      fore: THREE.Bone,
+      tip: THREE.Bone,
+      handControl: THREE.Bone,
+      hand: THREE.Bone,
+      ndcX: number,
+      ndcY: number,
+      sideSign: -1 | 1
+    ): BoxerGuardArm => {
       model.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
-      const shoulder = root.getWorldPosition(new THREE.Vector3());
+      const shoulder = upper.getWorldPosition(new THREE.Vector3());
+      const elbow = fore.getWorldPosition(new THREE.Vector3());
       const wrist = tip.getWorldPosition(new THREE.Vector3());
-      const armVector = wrist.clone().sub(shoulder);
-      const armLength = Math.max(0.0001, armVector.length());
+      const upperLength = Math.max(0.001, shoulder.distanceTo(elbow));
+      const foreLength = Math.max(0.001, elbow.distanceTo(wrist));
+      const maxReach = upperLength + foreLength;
+      const minReach = Math.abs(upperLength - foreLength);
+      // Keep a small bend in the elbow instead of locking the arm at full extension.
+      const reachRadius = maxReach * 0.965;
+      const minRadius = minReach + Math.min(0.025, (reachRadius - minReach) * 0.08);
       const cameraPosition = camera.getWorldPosition(new THREE.Vector3());
       const cameraQuaternion = camera.getWorldQuaternion(new THREE.Quaternion());
+      const cameraRight = new THREE.Vector3(1, 0, 0).applyQuaternion(cameraQuaternion).normalize();
+      const cameraUp = new THREE.Vector3(0, 1, 0).applyQuaternion(cameraQuaternion).normalize();
       const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
       const tanH = tanV * camera.aspect;
       const currentNdc = wrist.clone().project(camera);
-      const solveRay = (x: number, y: number): { target: THREE.Vector3; ray: THREE.Vector3 } | null => {
+      const solveTarget = (x: number, y: number): THREE.Vector3 | null => {
         const ray = new THREE.Vector3(x * tanH, y * tanV, -1).applyQuaternion(cameraQuaternion).normalize();
         const offset = cameraPosition.clone().sub(shoulder);
         const b = offset.dot(ray);
-        const c = offset.lengthSq() - armLength * armLength;
-        const discriminant = b * b - c;
-        if (discriminant < 0) return null;
-        const rootDisc = Math.sqrt(discriminant);
-        const roots = [-b - rootDisc, -b + rootDisc].filter((distance) => distance > 0).sort((a, b) => a - b);
-        if (!roots.length) return null;
-        return { target: cameraPosition.clone().addScaledVector(ray, roots[0]), ray };
+        const currentT = wrist.clone().sub(cameraPosition).dot(ray);
+        const outerC = offset.lengthSq() - reachRadius * reachRadius;
+        const outerDisc = b * b - outerC;
+        if (outerDisc < 0) return null;
+        const outerRoot = Math.sqrt(outerDisc);
+        const outerNear = -b - outerRoot;
+        const outerFar = -b + outerRoot;
+        if (outerFar <= 0) return null;
+        const start = Math.max(0.015, outerNear + 0.015);
+        const end = outerFar - 0.015;
+        if (end <= start) return null;
+        const intervals: Array<[number, number]> = [];
+        const innerC = offset.lengthSq() - minRadius * minRadius;
+        const innerDisc = b * b - innerC;
+        if (minRadius > 0.001 && innerDisc > 0) {
+          const innerRoot = Math.sqrt(innerDisc);
+          const innerNear = -b - innerRoot;
+          const innerFar = -b + innerRoot;
+          const firstEnd = Math.min(end, innerNear - 0.015);
+          const secondStart = Math.max(start, innerFar + 0.015);
+          if (firstEnd > start) intervals.push([start, firstEnd]);
+          if (end > secondStart) intervals.push([secondStart, end]);
+        } else intervals.push([start, end]);
+        if (!intervals.length) return null;
+        let chosenT = intervals[0][0];
+        let bestError = Infinity;
+        for (const [lo, hi] of intervals) {
+          const candidate = THREE.MathUtils.clamp(currentT, lo, hi);
+          const error = Math.abs(candidate - currentT);
+          if (error < bestError) { bestError = error; chosenT = candidate; }
+        }
+        return cameraPosition.clone().addScaledVector(ray, chosenT);
       };
       let x = ndcX, y = ndcY;
-      let solved: { target: THREE.Vector3; ray: THREE.Vector3 } | null = null;
-      for (let attempt = 0; attempt < 12; attempt++) {
-        solved = solveRay(x, y);
-        if (solved) break;
-        // If a desired edge-of-screen fist is outside the arm's reach sphere, blend
-        // toward the current wrist projection until the camera ray becomes reachable.
-        x = THREE.MathUtils.lerp(x, currentNdc.x, 0.55);
-        y = THREE.MathUtils.lerp(y, currentNdc.y, 0.55);
+      let target = solveTarget(x, y);
+      for (let attempt = 0; attempt < 16 && !target; attempt++) {
+        x = THREE.MathUtils.lerp(x, currentNdc.x, 0.42);
+        y = THREE.MathUtils.lerp(y, currentNdc.y, 0.42);
+        target = solveTarget(x, y);
       }
-      const fallback = !solved;
-      const targetVector = solved ? solved.target.sub(shoulder) : armVector.clone();
-      const worldDelta = new THREE.Quaternion().setFromUnitVectors(armVector.normalize(), targetVector.normalize());
-      const parentWorld = root.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion();
-      const localDelta = parentWorld.clone().invert().multiply(worldDelta).multiply(parentWorld);
-      return { root, tip, handControl, hand, rootBase: root.quaternion.clone(), localDelta, ndcX: x, ndcY: y, fallback };
+      const fallback = !target || Math.abs(x - ndcX) > 0.02 || Math.abs(y - ndcY) > 0.02;
+      if (!target) target = wrist.clone();
+
+      const shoulderToWrist = target.clone().sub(shoulder);
+      const distance = Math.max(0.001, shoulderToWrist.length());
+      const direction = shoulderToWrist.clone().normalize();
+      const a = THREE.MathUtils.clamp(
+        (upperLength * upperLength - foreLength * foreLength + distance * distance) / (2 * distance),
+        0,
+        upperLength
+      );
+      const h = Math.sqrt(Math.max(0, upperLength * upperLength - a * a));
+      // Boxing elbows flare naturally away from the torso. Use the camera's horizontal
+      // axis as a stable pole vector, with a slight downward bias, rather than preserving
+      // the old weapon-grip elbow plane.
+      const pole = cameraRight.clone().multiplyScalar(sideSign).addScaledVector(cameraUp, -0.16);
+      pole.addScaledVector(direction, -pole.dot(direction));
+      if (pole.lengthSq() < 1e-6) {
+        pole.copy(elbow).sub(shoulder);
+        pole.addScaledVector(direction, -pole.dot(direction));
+      }
+      pole.normalize();
+      const targetElbow = shoulder.clone().addScaledVector(direction, a).addScaledVector(pole, h);
+
+      // Two-bone IK: shoulder/upper arm and elbow/forearm rotate independently.
+      // A rigid rotation of the whole rifle-grip arm cannot reach a symmetric guard
+      // because the source's weapon pose has a short, sharply bent wrist radius.
+      rotateBoneWorldVector(upper, elbow.clone().sub(shoulder), targetElbow.clone().sub(shoulder));
+      model.updateMatrixWorld(true);
+      const elbowAfterUpper = fore.getWorldPosition(new THREE.Vector3());
+      const wristAfterUpper = tip.getWorldPosition(new THREE.Vector3());
+      rotateBoneWorldVector(fore, wristAfterUpper.clone().sub(elbowAfterUpper), target.clone().sub(targetElbow));
+      model.updateMatrixWorld(true);
+      return { upper, fore, tip, handControl, hand, target, targetNdc: [x, y], upperLength, foreLength, fallback };
     };
     // Lead hand sits slightly lower and farther forward; rear hand protects the cheek.
-    // These are camera-space NDC targets, so the guard adapts to viewport aspect ratio.
     const boxerGuard: BoxerGuardArm[] = [
-      makeGuardArm(bones.armL, bones.armEndL, bones.handControlL, bones.handL, -0.46, -0.28),
-      makeGuardArm(bones.armR, bones.armEndR, bones.handControlR, bones.handR, 0.46, -0.20)
+      makeGuardArm(bones.upperL, bones.foreL, bones.armEndL, bones.handControlL, bones.handL, -0.46, -0.28, -1),
+      makeGuardArm(bones.upperR, bones.foreR, bones.armEndR, bones.handControlR, bones.handR, 0.46, -0.20, 1)
     ];
-    const applyBoxerGuardRoots = (): void => {
-      for (const guard of boxerGuard) guard.root.quaternion.copy(guard.localDelta).multiply(guard.rootBase);
-    };
     const syncBoxerHandsToForearms = (): void => {
       model.updateMatrixWorld(true);
       for (const guard of boxerGuard) {
@@ -534,8 +606,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         window.__cinconArms.guardMode = 'boxer';
         window.__cinconArms.guardLeftNdc = pack(left);
         window.__cinconArms.guardRightNdc = pack(right);
-        window.__cinconArms.guardLeftTargetNdc = [boxerGuard[0].ndcX, boxerGuard[0].ndcY];
-        window.__cinconArms.guardRightTargetNdc = [boxerGuard[1].ndcX, boxerGuard[1].ndcY];
+        window.__cinconArms.guardLeftTargetNdc = boxerGuard[0].targetNdc;
+        window.__cinconArms.guardRightTargetNdc = boxerGuard[1].targetNdc;
         window.__cinconArms.guardLeftTipNdc = pack(leftTip);
         window.__cinconArms.guardRightTipNdc = pack(rightTip);
         window.__cinconArms.guardLeftControlNdc = pack(leftControl);
@@ -546,7 +618,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         window.__cinconArms.guardReachFallback = boxerGuard.some((guard) => guard.fallback);
       }
     };
-    applyBoxerGuardRoots();
+    // The authored two-bone IK becomes the rest pose used by CMU punch clips.
+    // Capture these new shoulder/elbow rotations before any strike animation starts.
+    for (const guard of boxerGuard) {
+      basePose.set(guard.upper, guard.upper.quaternion.clone());
+      basePose.set(guard.fore, guard.fore.quaternion.clone());
+    }
     syncBoxerHandsToForearms();
     applyFingerPose('L', guardFistCurl);
     applyFingerPose('R', guardFistCurl);
@@ -632,7 +709,6 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const dt = Math.min(0.05, (now - lastFrame) / 1000);
       lastFrame = now;
       mixer.update(dt);
-      applyBoxerGuardRoots();
       if (running) {
         running.time += dt * running.speed;
         const active = running;
