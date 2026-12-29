@@ -28,10 +28,10 @@ type ArmBones = {
   foreR: THREE.Bone;
   handL: THREE.Bone;
   handR: THREE.Bone;
-  fingersL: THREE.Bone[];
-  fingersR: THREE.Bone[];
+  fingersL: THREE.Object3D[];
+  fingersR: THREE.Object3D[];
 };
-type BasePose = Map<THREE.Bone, THREE.Quaternion>;
+type BasePose = Map<THREE.Object3D, THREE.Quaternion>;
 type RunningMove = { name: ClipName; time: number; side: CinconHandSide; openPalm: boolean; speed: number };
 
 const decoded = new Map<ClipName, Clip>();
@@ -73,11 +73,15 @@ function getBone(root: THREE.Object3D, name: string): THREE.Bone {
   return node as THREE.Bone;
 }
 
-function getFingerBones(root: THREE.Object3D, side: CinconHandSide): THREE.Bone[] {
+function getFingerBones(root: THREE.Object3D, side: CinconHandSide): THREE.Object3D[] {
   const stems = side === 'L'
     ? ['Bone_L.004_017','Bone_L.005_018','Bone_L.006_019','Bone_L.007_020','Bone_L.008_021','Bone_L.009_022','Bone_L.010_023','Bone_L.011_024','Bone_L.012_025','Bone_L.013_026','Bone_L.014_027','Bone_L.015_028','Bone_L.016_029','Bone_L.017_030','Bone_L.018_031','Bone_L.019_032','Bone_L.020_033','Bone_L.021_034','Bone_L.022_035']
     : ['Bone_R.004_038','Bone_R.005_039','Bone_R.006_040','Bone_R.007_041','Bone_R.008_042','Bone_R.009_043','Bone_R.010_044','Bone_R.011_045','Bone_R.012_046','Bone_R.013_047','Bone_R.014_048','Bone_R.015_049','Bone_R.016_050','Bone_R.017_051','Bone_R.018_052','Bone_R.019_053','Bone_R.020_054','Bone_R.021_055','Bone_R.022_056'];
-  return stems.map((name) => getBone(root, name));
+  return stems.map((name) => {
+    const node = root.getObjectByName(name);
+    if (!node) throw new Error('FPS arms rig is missing finger joint ' + name);
+    return node;
+  });
 }
 
 function clipFor(move: CinconMove, side: CinconHandSide): { name: ClipName; openPalm: boolean; speed: number } {
@@ -258,7 +262,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       fingersL: getFingerBones(model, 'L'),
       fingersR: getFingerBones(model, 'R')
     };
-    const controlled: THREE.Bone[] = [bones.upperL,bones.foreL,bones.upperR,bones.foreR,bones.handL,bones.handR,...bones.fingersL,...bones.fingersR];
+    const controlled: THREE.Object3D[] = [bones.upperL,bones.foreL,bones.upperR,bones.foreR,bones.handL,bones.handR,...bones.fingersL,...bones.fingersR];
     const basePose: BasePose = new Map(controlled.map((bone) => [bone, bone.quaternion.clone()]));
     const frameQ = [new THREE.Quaternion(),new THREE.Quaternion(),new THREE.Quaternion(),new THREE.Quaternion()];
     const baseMocap = new Map<ClipName, THREE.Quaternion[]>();
@@ -285,7 +289,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const deltaElR = new THREE.Quaternion();
     // Reuse these objects in the render loop; avoid four temporary quaternion allocations per frame.
     const easedRotations = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
-    const controlledArmBones = [bones.upperL, bones.foreL, bones.upperR, bones.foreR];
+    const controlledArmBones: THREE.Object3D[] = [bones.upperL, bones.foreL, bones.upperR, bones.foreR];
     const motionDeltas = [deltaL, deltaElL, deltaR, deltaElR];
     const fingerFlexL = new THREE.Vector3(0, 0, 1);
     const fingerFlexR = new THREE.Vector3(0, 0, -1);
@@ -305,7 +309,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         list[i].quaternion.copy(base).multiply(tmp.setFromAxisAngle(axis, flex * amount));
       }
     };
-    const recoveryFrom = new Map<THREE.Bone, THREE.Quaternion>();
+    const recoveryFrom = new Map<THREE.Object3D, THREE.Quaternion>();
     let recoveryProgress = 1;
     const beginRecovery = (): void => {
       recoveryFrom.clear();
