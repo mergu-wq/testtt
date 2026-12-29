@@ -5,7 +5,7 @@ import { MOCAP, MOCAP_FPS } from './mocap.js';
 export type CinconHandSide = 'L' | 'R';
 export type CinconMove = 'left' | 'right' | 'slap' | 'kick' | 'head' | 'nose';
 export interface CinconArmsController {
-  hit(move: CinconMove, side: CinconHandSide): void;
+  hit(move: CinconMove, side: CinconHandSide, onImpact?: () => void): void;
   visible(show: boolean): void;
   dispose(): void;
   readonly state: 'loading' | 'ready' | 'failed';
@@ -13,14 +13,14 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; hitTest?: (move: CinconMove, side: CinconHandSide) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number };
   }
 }
 
 const ASSET_ROOT = new URL('/cincon-arms/', window.location.href).href;
 const JOINT_STRIDE = 49; // 12 quaternions + one hip lift, Int16 packed.
 type ClipName = keyof typeof MOCAP;
-type Clip = { n: number; data: Float32Array; duration: number };
+type Clip = { n: number; data: Float32Array; duration: number; impactTime: number };
 type ArmBones = {
   upperL: THREE.Bone;
   foreL: THREE.Bone;
@@ -32,7 +32,7 @@ type ArmBones = {
   fingersR: THREE.Object3D[];
 };
 type BasePose = Map<THREE.Object3D, THREE.Quaternion>;
-type RunningMove = { name: ClipName; time: number; side: CinconHandSide; openPalm: boolean; speed: number };
+type RunningMove = { name: ClipName; time: number; side: CinconHandSide; openPalm: boolean; speed: number; impactTime: number; impactTriggered: boolean; onImpact?: () => void };
 
 const decoded = new Map<ClipName, Clip>();
 function decodeClip(name: ClipName): Clip {
@@ -45,7 +45,11 @@ function decodeClip(name: ClipName): Clip {
   const raw = new Int16Array(bytes.buffer);
   const values = new Float32Array(raw.length);
   for (let i = 0; i < raw.length; i++) values[i] = raw[i] / (i % JOINT_STRIDE === JOINT_STRIDE - 1 ? 10000 : 32767);
-  const clip = { n: source.n, data: values, duration: (source.n - 1) / MOCAP_FPS };
+  const duration = (source.n - 1) / MOCAP_FPS;
+  // The CMU bake stores the contact point in seconds relative to the extracted clip.
+  const impactTime = 'hit' in source && typeof source.hit === 'number' ? source.hit : duration * 0.55;
+  if (!(impactTime >= 0 && impactTime <= duration)) throw new Error(`Invalid CMU impact time for ${name}: ${impactTime}s / ${duration}s`);
+  const clip = { n: source.n, data: values, duration, impactTime };
   decoded.set(name, clip);
   return clip;
 }
@@ -67,8 +71,19 @@ function sampleQuaternion(clip: Clip, frame: number, joint: number, out: THREE.Q
   return out.set(x, y, z, q).normalize();
 }
 
+function getRigNode(root: THREE.Object3D, name: string): THREE.Object3D | undefined {
+  let found = root.getObjectByName(name);
+  if (found) return found;
+  root.traverse((object) => {
+    if (found) return;
+    const mesh = object as THREE.SkinnedMesh;
+    if (mesh.isSkinnedMesh) found = mesh.skeleton.bones.find((bone) => bone.name === name);
+  });
+  return found;
+}
+
 function getBone(root: THREE.Object3D, name: string): THREE.Bone {
-  const node = root.getObjectByName(name);
+  const node = getRigNode(root, name);
   if (!node || !(node as THREE.Bone).isBone) throw new Error('FPS arms rig is missing bone ' + name);
   return node as THREE.Bone;
 }
@@ -78,7 +93,7 @@ function getFingerBones(root: THREE.Object3D, side: CinconHandSide): THREE.Objec
     ? ['Bone_L.004_017','Bone_L.005_018','Bone_L.006_019','Bone_L.007_020','Bone_L.008_021','Bone_L.009_022','Bone_L.010_023','Bone_L.011_024','Bone_L.012_025','Bone_L.013_026','Bone_L.014_027','Bone_L.015_028','Bone_L.016_029','Bone_L.017_030','Bone_L.018_031','Bone_L.019_032','Bone_L.020_033','Bone_L.021_034','Bone_L.022_035']
     : ['Bone_R.004_038','Bone_R.005_039','Bone_R.006_040','Bone_R.007_041','Bone_R.008_042','Bone_R.009_043','Bone_R.010_044','Bone_R.011_045','Bone_R.012_046','Bone_R.013_047','Bone_R.014_048','Bone_R.015_049','Bone_R.016_050','Bone_R.017_051','Bone_R.018_052','Bone_R.019_053','Bone_R.020_054','Bone_R.021_055','Bone_R.022_056'];
   return stems.map((name) => {
-    const node = root.getObjectByName(name);
+    const node = getRigNode(root, name);
     if (!node) throw new Error('FPS arms rig is missing finger joint ' + name);
     return node;
   });
@@ -357,9 +372,10 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       }
     };
 
-    const hit = (move: CinconMove, side: CinconHandSide): void => {
+    const hit = (move: CinconMove, side: CinconHandSide, onImpact?: () => void): void => {
       const config = clipFor(move, side);
-      running = { ...config, time: 0, side };
+      const clip = decodeClip(config.name);
+      running = { ...config, time: 0, side, impactTime: clip.impactTime, impactTriggered: false, onImpact };
       activeClip = config.name;
       motionFrames = 0;
       maxPoseDelta = 0;
@@ -373,11 +389,28 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         window.__cinconArms.animationFrames = 0;
         window.__cinconArms.poseDelta = 0;
         window.__cinconArms.animationProgress = 0;
+        window.__cinconArms.impactFired = false;
+        window.__cinconArms.impactExpected = clip.impactTime / config.speed;
+        window.__cinconArms.impactActual = 0;
+        window.__cinconArms.impactError = 0;
       }
     };
     let frameHandle = 0;
     let loopActive = false;
     let renderedFrames = 0;
+    const triggerImpact = (active: RunningMove): void => {
+      if (active.impactTriggered) return;
+      active.impactTriggered = true;
+      const actual = active.time;
+      const error = actual - active.impactTime;
+      if (window.__cinconArms) {
+        window.__cinconArms.impactFired = true;
+        window.__cinconArms.impactExpected = active.impactTime / active.speed;
+        window.__cinconArms.impactActual = actual / active.speed;
+        window.__cinconArms.impactError = error / active.speed;
+      }
+      try { active.onImpact?.(); } catch (error) { console.error('[CINCON_IMPACT_CALLBACK]', error); }
+    };
     const render = (): void => {
       if (disposed) { loopActive = false; frameHandle = 0; return; }
       if (canvas.style.opacity === '0') { loopActive = false; frameHandle = 0; return; }
@@ -387,8 +420,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       mixer.update(dt);
       if (running) {
         running.time += dt * running.speed;
-        const clip = decodeClip(running.name);
-        if (running.time > clip.duration) {
+        const active = running;
+        const clip = decodeClip(active.name);
+        if (!active.impactTriggered && active.time >= active.impactTime) triggerImpact(active);
+        if (active.time > clip.duration) {
+          // Fail safe: never leave a face hit waiting if a clip is malformed or interrupted at its end.
+          if (!active.impactTriggered) triggerImpact(active);
           running = null;
           beginRecovery();
         }
