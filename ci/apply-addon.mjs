@@ -257,7 +257,7 @@ const crestDesign = [
 ].join('\n');
 jerseyShader = jerseyShader.slice(0, designStart) + crestDesign + jerseyShader.slice(designEnd);
 const oldRk = 'var ort = 0.0; var ipk = 1.0; var rk = gy[2].rgb;';
-const newRk = 'var ort = 0.0; var ipk = 1.0; var rk = cinconFormaRenk(v.u);';
+const newRk = String.raw`var ort = 0.0; var ipk = 1.0; var rk = cinconFormaRenk(v.u); let formaFront = v.u.x <= f32(NF); if (formaFront && v.u.z < 0.5) { let formaUv = vec2f(clamp(v.u.x / f32(NF), 0.0, 1.0), clamp(v.u.y / f32(R - 1u), 0.0, 1.0)); let formaDecal = textureSampleGrad(gsFormaTex, gsFormaSampler, formaUv, dpdx(formaUv), dpdy(formaUv)); rk = mix(rk, formaDecal.rgb, formaDecal.a); }`;
 if (jerseyShader.includes(oldRk)) jerseyShader = jerseyShader.replace(oldRk, newRk);
 else if (!jerseyShader.includes(newRk)) throw new Error('Nobody shirt colour binding anchor not found; upstream source changed.');
 await write('src/giysi/giysi.wgsl', jerseyShader);
@@ -282,6 +282,37 @@ if (garment.includes(garmentBufferAnchor) && !garment.includes('await cinconForm
 await write('src/giysi/ek.ts', garment);
 
 const shaderInsert = '@bag var gsFormaTex: texture_2d<f32>;\n@bag var gsFormaSampler: sampler;\n';
+const decalDesign = String.raw\`
+fn cinconFormaRenk(uv: vec4f) -> vec3f {
+  let red = vec3f(0.15, 0.0015, 0.012);
+  let yellow = vec3f(0.92, 0.35, 0.001);
+  if (uv.z > 0.5) {
+    if (uv.z > 1.5) { return vec3f(0.075, 0.003, 0.012); }
+    if (uv.y < 0.85) { return yellow * 0.78; }
+    return red * 0.90;
+  }
+  let front = uv.x <= f32(NF);
+  let t = select((uv.x - f32(NF)) / f32(A - NF), uv.x / f32(NF), front);
+  var color = red;
+  if (front) {
+    // Character-left red = viewer-right; character-right yellow = viewer-left.
+    color = select(yellow, red, t < 0.5);
+    // Opposite-colour sleeve caps on the reference shirt.
+    if (uv.y < 16.0 && t < 0.145) { color = yellow; }
+    if (uv.y < 16.0 && t > 0.855) { color = red; }
+  } else {
+    color = select(yellow, red, t > 0.5);
+    if (uv.y < 16.0 && t < 0.145) { color = red; }
+    if (uv.y < 16.0 && t > 0.855) { color = yellow; }
+  }
+  let centre = abs(t - 0.5);
+  if (centre < 0.0032) { color *= 0.74; }
+  if (abs(t - 0.125) < 0.0016 || abs(t - 0.875) < 0.0016) { color *= 0.92; }
+  if (uv.y > 34.5 && uv.y < 34.72) { color *= 0.83; }
+  if (uv.y > 15.35 && uv.y < 15.48 && (t < 0.16 || t > 0.84)) { color *= 0.82; }
+  return color;
+}
+\`;
 let decalShader = await read('src/giysi/giysi.wgsl');
 const orguAnchor = '@bag var orguA: texture_2d_array<f32>;';
 if (!decalShader.includes('var gsFormaTex: texture_2d<f32>')) {
@@ -292,9 +323,9 @@ const fragmentAnchor = '@fragment fn fs(v: Ara) -> Cik {';
 let fragmentStart = decalShader.indexOf('fn cinconStar(');
 let fragmentEnd = decalShader.indexOf(fragmentAnchor);
 if (fragmentStart >= 0 && fragmentEnd > fragmentStart) {
-  decalShader = decalShader.slice(0, fragmentStart) + design + '\n' + decalShader.slice(fragmentEnd);
+  decalShader = decalShader.slice(0, fragmentStart) + decalDesign + '\n' + decalShader.slice(fragmentEnd);
 } else if (!decalShader.includes('fn cinconFormaRenk')) {
-  decalShader = decalShader.replace(fragmentAnchor, design + '\n' + fragmentAnchor);
+  decalShader = decalShader.replace(fragmentAnchor, decalDesign + '\n' + fragmentAnchor);
 }
 if (decalShader.includes(oldRk)) decalShader = decalShader.replace(oldRk, newRk);
 else if (!decalShader.includes('textureSampleGrad(gsFormaTex')) throw new Error('Garment colour binding anchor not found; upstream source changed.');
