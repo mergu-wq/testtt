@@ -22,7 +22,9 @@ const armsSource = 'https://raw.githubusercontent.com/Ayush-Mohanty/FPS-Arms-3D/
 for (const item of [
   ['scene.gltf', 'scene.gltf'],
   ['scene.bin', 'scene.bin'],
-  ['textures/arms_baseColor.png', 'textures/arms_baseColor.png']
+  ['textures/arms_baseColor.png', 'textures/arms_baseColor.png'],
+  ['textures/arms_metallicRoughness.png', 'textures/arms_metallicRoughness.png'],
+  ['textures/arms_normal.png', 'textures/arms_normal.png']
 ]) {
   const response = await fetch(armsSource + item[0], { redirect: 'follow' });
   if (!response.ok) throw new Error('Could not stage FPS arms asset ' + item[0] + ': HTTP ' + response.status);
