@@ -41,8 +41,24 @@ await write('src/sayfa/sahne_isci.ts', worker);
 
 let html = await read('index.html');
 html = html.replace('<html lang="en">', '<html lang="tr">');
-html = html.replace('<title>Nobody</title>', '<title>Cimbomlu Döv — Cincon</title>');
+html = html.replace('<title>Nobody</title>', '<title>Cinconlu Döv</title>');
+const sozStart = html.indexOf('<p id="soz"');
+const sozSvgStart = html.indexOf('<svg', sozStart);
+const sozSvgEnd = html.indexOf('</svg>', sozSvgStart);
+if (sozStart < 0 || sozSvgStart < 0 || sozSvgEnd < 0) throw new Error('Nobody loading wordmark anchor not found.');
+html = html.slice(0, sozSvgStart) + '<span class="cincon-wordmark">CINCON</span>' + html.slice(sozSvgEnd + 6);
+const cssWordmarkAnchor = '#soz.ad svg { display: block;';
+const cssWordmarkRule = '#soz.ad .cincon-wordmark { display:block; margin:0 auto .18em; color:currentColor; font:900 1.45rem/1 system-ui,sans-serif; letter-spacing:.24em; text-indent:.24em; white-space:nowrap; }\\n';
+if (!html.includes('.cincon-wordmark')) {
+  const cssAt = html.indexOf(cssWordmarkAnchor);
+  if (cssAt < 0) throw new Error('Loading wordmark CSS anchor not found.');
+  const cssEnd = html.indexOf('}', cssAt) + 1;
+  html = html.slice(0, cssEnd) + '\\n' + cssWordmarkRule + html.slice(cssEnd);
+}
+html = html.replace('He is drawn with JavaScript, and it is turned off here.', 'Cincon needs JavaScript to start. Turn it on and reload the page.');
+html = html.replace('He could not start. Something here blocks the page’s script, or the browser is too old.', 'Cincon could not start. Something here blocks the page’s script, or the browser is too old.');
 await write('index.html', html);
+
 
 let fabric = await read('src/giysi/kalip.ts');
 const fabricId = "ad: 'tisort', tohum: 1967";
@@ -125,7 +141,27 @@ if (!jerseyShader.includes('fn cinconFormaRenk')) {
   jerseyShader = jerseyShader.replace(shaderAnchor, design + shaderAnchor);
   jerseyShader = jerseyShader.replace(oldColor, newColor);
 }
+
 await write('src/giysi/giysi.wgsl', jerseyShader);
+
+let language = await read('src/sayfa/dil.ts');
+language = language.replaceAll("baslik: 'Nobody'", "baslik: 'Cinconlu Döv'");
+language = language.replaceAll("Every age from 8 to 90.", "Every age from 18 to 60.");
+language = language.replaceAll("every age from 8 to 90", "every age from 18 to 60");
+language = language.replaceAll("8’den 90’a bütün yaşlar.", "18’den 60’a bütün yaşlar.");
+language = language.replaceAll("8’den 90’a bütün yaşlar", "18’den 60’a bütün yaşlar");
+language = language.replaceAll("Todas las edades, de 8 a 90.", "Todas las edades, de 18 a 60.");
+language = language.replaceAll("todas las edades, de 8 a 90", "todas las edades, de 18 a 60");
+language = language.replaceAll("8 岁到 90 岁，每个年龄都有。", "18 岁到 60 岁，每个年龄都有。");
+language = language.replaceAll("8 到 90 岁的样子", "18 到 60 岁的样子");
+language = language.replaceAll("8歳から90歳まで、どの年齢にも変わります。", "18歳から60歳まで、どの年齢にも変わります。");
+language = language.replaceAll("8歳から90歳までの各年齢", "18歳から60歳までの各年齢");
+language = language.replace(
+  "yapim: 'Resim dosyası yok. Cildi kodla çiziliyor: 7.000’i aşkın çizgi, 11.000’i aşkın benek. Bütün kodu Claude Opus 5.6 yazdı.'",
+  "yapim: 'Cincon’un yüzü resim dosyası olmadan, kodla oluşturuluyor: 7.000’i aşkın ince çizgi ve 11.000’i aşkın benek.'"
+);
+await write('src/sayfa/dil.ts', language);
+
 
 let ageModel = await read('src/yas/yas.ts');
 const ageBoundsOld = 'export const ANAHTAR = [8, 24, 58, 90] as const, EN_AZ = 8, EN_COK = 90, ADAM_YAS = 58;';
@@ -153,112 +189,28 @@ const designStart = jerseyShader.indexOf('fn cinconStar(');
 const designEnd = jerseyShader.indexOf(shaderAnchorNext);
 if (designStart < 0 || designEnd <= designStart) throw new Error('Cincon jersey shader insertion point not found.');
 const crestDesign = [
-  'fn cinconStar(p: vec2f) -> f32 {',
-  '  let a = atan2(p.y, p.x);',
-  '  return length(p) - (0.62 + 0.28 * cos(5.0 * a));',
-  '}',
-  'fn cinconSeg(p: vec2f, a: vec2f, b: vec2f) -> f32 {',
-  '  let v = b - a;',
-  '  let h = clamp(dot(p - a, v) / max(dot(v, v), 1e-5), 0.0, 1.0);',
-  '  return length(p - (a + h * v));',
-  '}',
-  'fn cinconEllipse(p: vec2f, r: vec2f) -> f32 {',
-  '  return (length(p / r) - 1.0) * min(r.x, r.y);',
-  '}',
-  'fn cinconDigit(p: vec2f, digit: u32) -> f32 {',
-  '  var mask = 0u;',
-  '  switch (digit) {',
-  '    case 0u: { mask = 63u; }',
-  '    case 1u: { mask = 6u; }',
-  '    case 2u: { mask = 91u; }',
-  '    case 3u: { mask = 79u; }',
-  '    case 4u: { mask = 102u; }',
-  '    case 5u: { mask = 109u; }',
-  '    case 6u: { mask = 125u; }',
-  '    case 7u: { mask = 7u; }',
-  '    case 8u: { mask = 127u; }',
-  '    case 9u: { mask = 111u; }',
-  '    default: { mask = 0u; }',
-  '  }',
-  '  let a = array<vec2f, 7>(vec2f(-0.38, -0.55), vec2f(0.42, -0.52), vec2f(0.42, 0.02), vec2f(-0.38, 0.55), vec2f(-0.42, 0.02), vec2f(-0.42, -0.52), vec2f(-0.38, 0.0));',
-  '  let b = array<vec2f, 7>(vec2f(0.38, -0.55), vec2f(0.42, 0.0), vec2f(0.42, 0.55), vec2f(0.38, 0.55), vec2f(-0.42, 0.55), vec2f(-0.42, 0.0), vec2f(0.38, 0.0));',
-  '  var d = 1000.0;',
-  '  for (var i = 0u; i < 7u; i++) {',
-  '    if ((mask & (1u << i)) != 0u) { d = min(d, cinconSeg(p, a[i], b[i]) - 0.085); }',
-  '  }',
-  '  return d;',
-  '}',
-  '/** Official 2026/27 PUMA home-shirt treatment, mapped in cloth coordinates so the badges bend with the simulated knit. */',
+  '/** Shirt panels only. All badges are rendered once by the high-resolution cloth decal atlas. */',
   'fn cinconFormaRenk(uv: vec4f) -> vec3f {',
   '  let red = vec3f(0.32, 0.006, 0.028);',
   '  let yellow = vec3f(0.96, 0.50, 0.014);',
-  '  let white = vec3f(0.88, 0.86, 0.81);',
-  '  let gold = vec3f(0.96, 0.48, 0.018);',
-  '  let dark = vec3f(0.025, 0.006, 0.008);',
   '  if (uv.z > 0.5) { return vec3f(0.075, 0.004, 0.012); }',
   '  let front = uv.x <= f32(NF);',
   '  let t = select((uv.x - f32(NF)) / f32(A - NF), uv.x / f32(NF), front);',
-  '  // The front and back retain the official split colour blocking; shoulder panels reverse colour.',
-  '  var color = select(red, yellow, t < 0.5);',
-  '  if (uv.y < 16.0 && (t < 0.12 || t > 0.88)) { color = select(yellow, red, t < 0.5); }',
-  '  if (uv.y < f32(YK) + 0.02) { return red; }',
+  '  var color = red;',
   '  if (front) {',
-  '    // PUMA leaping cat: body, head, tail and four extended limbs, printed in dark cherry red.',
-  '    let p = vec2f((t - 0.265) * 110.0, (uv.y - 13.35) * 7.0);',
-  '    var cat = cinconEllipse(p - vec2f(-0.35, 0.05), vec2f(2.5, 0.58));',
-  '    cat = min(cat, cinconEllipse(p - vec2f(2.25, -0.35), vec2f(0.62, 0.52)));',
-  '    cat = min(cat, cinconSeg(p, vec2f(-1.6, -0.05), vec2f(-3.8, -1.65)) - 0.24);',
-  '    cat = min(cat, cinconSeg(p, vec2f(-0.7, -0.28), vec2f(0.15, -1.85)) - 0.23);',
-  '    cat = min(cat, cinconSeg(p, vec2f(0.55, -0.22), vec2f(2.3, -1.45)) - 0.22);',
-  '    cat = min(cat, cinconSeg(p, vec2f(1.3, 0.24), vec2f(3.1, 1.55)) - 0.23);',
-  '    cat = min(cat, cinconSeg(p, vec2f(-1.55, 0.22), vec2f(-2.85, 1.55)) - 0.23);',
-  '    if (cat < 0.0) { color = vec3f(0.62, 0.004, 0.025); }',
-  '    // Turkish flag badge, centred on the vertical split: white rim, red disc, crescent and five-point star.',
-  '    let flag = vec2f((t - 0.5) * 110.0, (uv.y - 16.1) * 7.0);',
-  '    let flagR = length(flag);',
-  '    if (flagR < 4.05) { color = white; }',
-  '    if (flagR < 3.55) { color = red; }',
-  '    if (length(flag - vec2f(-0.62, 0.0)) < 1.72 && length(flag - vec2f(0.02, 0.0)) > 1.42) { color = white; }',
-  '    if (cinconStar((flag - vec2f(1.24, 0.0)) / 0.82) < 0.0) { color = white; }',
-  '    // Galatasaray crest: vertically oval white embroidered patch, double border, split GS field and the 1905 founding year.',
-  '    let crest = vec2f((t - 0.745) * 110.0, (uv.y - 13.55) * 7.0);',
-  '    let outer = cinconEllipse(crest, vec2f(6.15, 8.15));',
-  '    if (outer < 0.58) { color = dark; }',
-  '    if (outer < 0.32) { color = gold; }',
-  '    if (outer < -0.04) { color = white; }',
-  '    let inner = cinconEllipse(crest, vec2f(4.95, 6.75));',
-  '    if (inner < -0.08) { color = select(red, yellow, crest.x < 0.0); }',
-  '    // Interlocking, high-contrast G and S monogram rather than empty decorative circles.',
-  '    if (inner < -0.32) {',
-  '      let gp = crest - vec2f(-1.05, 0.0);',
-  '      let ga = atan2(gp.y, gp.x);',
-  '      var gd = abs(length(gp) - 2.05) - 0.42;',
-  '      if (gp.x > 0.0 && abs(ga) < 0.72) { gd = 100.0; }',
-  '      gd = min(gd, cinconSeg(gp, vec2f(-0.10, 0.34), vec2f(1.27, 0.34)) - 0.38);',
-  '      gd = min(gd, cinconSeg(gp, vec2f(1.08, 0.30), vec2f(1.08, 1.24)) - 0.34);',
-  '      let sp = crest - vec2f(0.92, 0.0);',
-  '      var sd = cinconSeg(sp, vec2f(-0.95, -2.1), vec2f(0.55, -2.1)) - 0.39;',
-  '      sd = min(sd, cinconSeg(sp, vec2f(0.55, -2.1), vec2f(0.90, -1.2)) - 0.39);',
-  '      sd = min(sd, cinconSeg(sp, vec2f(0.90, -1.2), vec2f(-0.65, 0.0)) - 0.39);',
-  '      sd = min(sd, cinconSeg(sp, vec2f(-0.65, 0.0), vec2f(-0.90, 1.15)) - 0.39);',
-  '      sd = min(sd, cinconSeg(sp, vec2f(-0.90, 1.15), vec2f(0.72, 2.1)) - 0.39);',
-  '      sd = min(sd, cinconSeg(sp, vec2f(0.72, 2.1), vec2f(0.95, 1.55)) - 0.39);',
-  '      if (gd < 0.0) { color = red; }',
-  '      if (sd < 0.0) { color = gold; }',
-  '    }',
-  '    // Four clear 7-segment digits: 1905, at the lower edge of the crest.',
-  '    let digits = array<u32, 4>(1u, 9u, 0u, 5u);',
-  '    for (var i = 0u; i < 4u; i++) {',
-  '      let dp = vec2f(crest.x - (f32(i) - 1.5) * 1.02, crest.y - 5.55);',
-  '      if (cinconDigit(dp, digits[i]) < 0.0) { color = dark; }',
-  '    }',
-  '    // Five gold stars in a single row, matching the 2026/27 shirt layout.',
-  '    for (var i = 0; i < 5; i++) {',
-  '      let star = vec2f((t - 0.745) * 110.0 - (f32(i) - 2.0) * 2.25, (uv.y - 11.25) * 7.0);',
-  '      if (cinconStar(star / 1.12) < 0.0) { color = gold; }',
-  '    }',
+  '    // Front UV starts at the wearer\\'s left shoulder: red is wearer-left (viewer-right).',
+  '    color = select(yellow, red, t < 0.5);',
+  '    if (uv.y < 16.0 && (t < 0.12 || t > 0.88)) { color = select(red, yellow, t < 0.5); }',
+  '  } else {',
+  '    // Back UV starts at the wearer\\'s right shoulder, so its split direction is reversed.',
+  '    color = select(red, yellow, t < 0.5);',
+  '    if (uv.y < 16.0 && (t < 0.12 || t > 0.88)) { color = select(yellow, red, t < 0.5); }',
   '  }',
+  '  if (uv.y < f32(YK) + 0.02) { return red; }',
+  '  // Fine vertical joining seam and subtle panel stitch shading.',
   '  if (abs(t - 0.5) < 0.0035) { color *= 0.82; }',
+  '  if (abs(t - 0.125) < 0.0016 || abs(t - 0.875) < 0.0016) { color *= 0.94; }',
+  '  if (uv.y > 34.5 && uv.y < 34.72) { color *= 0.86; }',
   '  return color;',
   '}',
   ''
@@ -272,7 +224,7 @@ else if (jerseyShader.includes(simpleRk)) jerseyShader = jerseyShader.replace(si
 else if (!jerseyShader.includes(newRk)) throw new Error('Nobody shirt colour binding anchor not found; upstream source changed.');
 await write('src/giysi/giysi.wgsl', jerseyShader);
 
-const jerseyModule = "import type { Gpu } from '../ortak/gpu.ts';\n\nconst WIDTH = 2048;\nconst HEIGHT = 1050;\nconst CREST_URL = 'https://upload.wikimedia.org/wikipedia/commons/5/5f/Galatasaray_S.K._Logo_2026.svg';\nconst PUMA_URL = 'https://upload.wikimedia.org/wikipedia/commons/c/c0/Leaping_puma_icon_-_black.svg';\n\nasync function loadSvg(url: string): Promise<ImageBitmap | null> {\n  try {\n    const controller = new AbortController();\n    const stop = setTimeout(() => controller.abort(), 1800);\n    try {\n      const response = await fetch(url, { mode: 'cors', cache: 'force-cache', signal: controller.signal });\n      if (!response.ok) return null;\n      const source = await response.text();\n      const bitmap = await createImageBitmap(new Blob([source], { type: 'image/svg+xml' }));\n      return bitmap;\n    } finally {\n      clearTimeout(stop);\n    }\n  } catch {\n    return null;\n  }\n}\n\nfunction star(ctx: OffscreenCanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number): void {\n  ctx.beginPath();\n  for (let i = 0; i < 10; i++) {\n    const a = -Math.PI / 2 + i * Math.PI / 5;\n    const r = i % 2 === 0 ? 1 : 0.43;\n    const x = cx + Math.cos(a) * rx * r;\n    const y = cy + Math.sin(a) * ry * r;\n    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);\n  }\n  ctx.closePath();\n  ctx.fill();\n}\n\nfunction drawFallbackCrest(ctx: OffscreenCanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {\n  ctx.save();\n  ctx.translate(x, y);\n  ctx.scale(w / 180, h / 230);\n  ctx.shadowColor = 'rgba(20,0,4,.24)';\n  ctx.shadowBlur = 3;\n  ctx.fillStyle = '#fff';\n  ctx.strokeStyle = '#252020';\n  ctx.lineWidth = 2;\n  ctx.beginPath();\n  ctx.ellipse(90, 115, 82, 108, 0, 0, Math.PI * 2);\n  ctx.fill();\n  ctx.stroke();\n  ctx.shadowBlur = 0;\n  // The interlocked Galatasaray G and S, drawn as two continuous heraldic bands.\n  ctx.strokeStyle = '#A51C39';\n  ctx.lineWidth = 21;\n  ctx.lineCap = 'butt';\n  ctx.lineJoin = 'round';\n  ctx.beginPath();\n  ctx.moveTo(132, 101);\n  ctx.bezierCurveTo(119, 66, 73, 52, 48, 82);\n  ctx.bezierCurveTo(22, 113, 31, 169, 75, 183);\n  ctx.bezierCurveTo(102, 192, 131, 178, 143, 154);\n  ctx.lineTo(143, 130);\n  ctx.lineTo(112, 130);\n  ctx.stroke();\n  ctx.strokeStyle = '#F4B000';\n  ctx.lineWidth = 20;\n  ctx.beginPath();\n  ctx.moveTo(123, 68);\n  ctx.bezierCurveTo(103, 51, 62, 54, 59, 79);\n  ctx.bezierCurveTo(56, 99, 93, 108, 115, 125);\n  ctx.bezierCurveTo(144, 148, 117, 174, 83, 167);\n  ctx.bezierCurveTo(72, 165, 62, 159, 54, 151);\n  ctx.stroke();\n  ctx.fillStyle = '#171313';\n  ctx.font = 'bold 22px Arial, sans-serif';\n  ctx.textAlign = 'center';\n  ctx.textBaseline = 'middle';\n  ctx.fillText('1905', 90, 133);\n  ctx.restore();\n}\n\nfunction drawPumaFallback(ctx: OffscreenCanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {\n  ctx.save();\n  ctx.translate(x, y);\n  ctx.scale(w / 340, h / 190);\n  ctx.fillStyle = '#C8102E';\n  ctx.beginPath();\n  ctx.moveTo(8, 116);\n  ctx.bezierCurveTo(31, 86, 61, 66, 111, 65);\n  ctx.bezierCurveTo(150, 65, 182, 80, 213, 75);\n  ctx.bezierCurveTo(244, 70, 261, 43, 278, 16);\n  ctx.bezierCurveTo(282, 41, 268, 62, 258, 76);\n  ctx.bezierCurveTo(283, 91, 307, 91, 332, 82);\n  ctx.bezierCurveTo(319, 110, 291, 120, 261, 108);\n  ctx.lineTo(242, 150);\n  ctx.lineTo(219, 150);\n  ctx.lineTo(223, 107);\n  ctx.bezierCurveTo(205, 103, 185, 99, 164, 97);\n  ctx.lineTo(137, 154);\n  ctx.lineTo(115, 154);\n  ctx.lineTo(126, 98);\n  ctx.bezierCurveTo(103, 97, 80, 90, 56, 84);\n  ctx.lineTo(30, 125);\n  ctx.lineTo(10, 122);\n  ctx.closePath();\n  ctx.fill();\n  ctx.restore();\n}\n\nfunction drawFlag(ctx: OffscreenCanvasRenderingContext2D, cx: number, cy: number, sx: number, sy: number): void {\n  const rx = 2.05 * sx, ry = 1.45 * sy;\n  ctx.save();\n  ctx.shadowColor = 'rgba(0,0,0,.22)';\n  ctx.shadowBlur = 2;\n  ctx.fillStyle = '#F7F3EB';\n  ctx.beginPath(); ctx.ellipse(cx, cy, rx * 1.12, ry * 1.12, 0, 0, Math.PI * 2); ctx.fill();\n  ctx.shadowBlur = 0;\n  ctx.fillStyle = '#D20B36';\n  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();\n  ctx.translate(cx, cy);\n  ctx.scale(sx, sy);\n  ctx.fillStyle = '#fff';\n  // Crescent cut as a clean crescent silhouette, not two overlapping circles with a visible seam.\n  ctx.beginPath();\n  ctx.arc(-0.28, 0, 0.86, -1.28, 1.28);\n  ctx.arc(0.19, 0, 0.73, 1.1, -1.1, true);\n  ctx.closePath();\n  ctx.fill();\n  star(ctx, 0.88, 0, 0.39, 0.39);\n  ctx.restore();\n}\n\nfunction drawHemBadge(ctx: OffscreenCanvasRenderingContext2D, cx: number, cy: number, sx: number, sy: number): void {\n  const rx = 0.82 * sx, ry = 0.82 * sy;\n  ctx.save();\n  ctx.fillStyle = '#171717';\n  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();\n  ctx.fillStyle = '#B7A06C';\n  ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.77, ry * 0.77, 0, 0, Math.PI * 2); ctx.strokeStyle = '#B7A06C'; ctx.lineWidth = 1.3; ctx.stroke();\n  ctx.font = 'bold 7px Arial, sans-serif';\n  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';\n  ctx.fillText('GS', cx, cy - 1);\n  ctx.font = '4px Arial, sans-serif';\n  ctx.fillText('1905', cx, cy + 5);\n  ctx.restore();\n}\n\n/** A high-resolution decal atlas. The UV units are the exact shirt-pattern units used by giysi.wgsl. */\nexport async function cinconFormaKur(g: Gpu): Promise<Record<string, GPUTexture | GPUSampler>> {\n  const canvas = new OffscreenCanvas(WIDTH, HEIGHT);\n  canvas.width = WIDTH;\n  canvas.height = HEIGHT;\n  const ctx = canvas.getContext('2d', { alpha: true });\n  if (!ctx) throw new Error('Forma baskı atlası için 2D canvas açılamadı.');\n  ctx.clearRect(0, 0, WIDTH, HEIGHT);\n  ctx.imageSmoothingEnabled = true;\n  ctx.imageSmoothingQuality = 'high';\n  const sx = WIDTH / 96;\n  const sy = HEIGHT / 37;\n  const px = (x: number): number => x * sx;\n  const py = (y: number): number => y * sy;\n\n  // Official 2026 Galatasaray crest (no stars): the five shirt stars are separately arranged in a horizontal row.\n  const [crest, puma] = await Promise.all([loadSvg(CREST_URL), loadSvg(PUMA_URL)]);\n  const crestX = 25.6, crestY = 14.9, crestW = 7.0, crestH = 6.9;\n  if (crest) {\n    ctx.save();\n    ctx.shadowColor = 'rgba(12,0,0,.24)';\n    ctx.shadowBlur = 2.8;\n    ctx.drawImage(crest, px(crestX - crestW / 2), py(crestY - crestH / 2), px(crestW), py(crestH));\n    ctx.restore();\n    crest.close();\n  } else {\n    drawFallbackCrest(ctx, px(crestX - crestW / 2), py(crestY - crestH / 2), px(crestW), py(crestH));\n  }\n\n  // Five stars: flat row above the crest, exactly as on the 26/27 PUMA home shirt.\n  ctx.fillStyle = '#F8B51B';\n  ctx.shadowColor = 'rgba(72,35,0,.25)';\n  ctx.shadowBlur = 1.2;\n  for (let i = 0; i < 5; i++) {\n    star(ctx, px(crestX + (i - 2) * 1.42), py(10.55), px(0.46), py(0.42));\n  }\n  ctx.shadowBlur = 0;\n\n  // PUMA leaping-cat mark in the yellow half (character's right chest).\n  const pumaX = 72.2, pumaY = 14.5, pumaW = 10.4, pumaH = 4.45;\n  if (puma) {\n    const temp = new OffscreenCanvas(560, 322);\n    temp.width = 560; temp.height = 322;\n    const tc = temp.getContext('2d');\n    if (tc) {\n      tc.drawImage(puma, 0, 0, temp.width, temp.height);\n      tc.globalCompositeOperation = 'source-in';\n      tc.fillStyle = '#C8102E';\n      tc.fillRect(0, 0, temp.width, temp.height);\n      ctx.drawImage(temp, px(pumaX - pumaW / 2), py(pumaY - pumaH / 2), px(pumaW), py(pumaH));\n    } else {\n      drawPumaFallback(ctx, px(pumaX - pumaW / 2), py(pumaY - pumaH / 2), px(pumaW), py(pumaH));\n    }\n    puma.close();\n  } else {\n    drawPumaFallback(ctx, px(pumaX - pumaW / 2), py(pumaY - pumaH / 2), px(pumaW), py(pumaH));\n  }\n\n  // Circular Turkish flag on the centre split.\n  drawFlag(ctx, px(48), py(14.7), sx, sy);\n\n  // Small authenticity/technology tab near the lower front hem, like the tiny dark mark on the product photo.\n  drawHemBadge(ctx, px(83.5), py(34.5), sx, sy);\n\n  const texture = g.d.createTexture({\n    label: 'Galatasaray 26/27 jersey decal atlas',\n    size: [WIDTH, HEIGHT],\n    format: 'rgba8unorm-srgb',\n    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST\n  });\n  const pixels = ctx.getImageData(0, 0, WIDTH, HEIGHT).data;\n  g.d.queue.writeTexture(\n    { texture },\n    pixels,\n    { offset: 0, bytesPerRow: WIDTH * 4, rowsPerImage: HEIGHT },\n    [WIDTH, HEIGHT]\n  );\n  const sampler = g.d.createSampler({\n    addressModeU: 'clamp-to-edge',\n    addressModeV: 'clamp-to-edge',\n    magFilter: 'linear',\n    minFilter: 'linear',\n    mipmapFilter: 'linear'\n  });\n  return { gsFormaTex: texture, gsFormaSampler: sampler };\n}\n";
+const jerseyModule = "import type { Gpu } from '../ortak/gpu.ts';\n\nconst WIDTH = 2048;\nconst HEIGHT = 1050;\nconst CREST_URL = 'https://upload.wikimedia.org/wikipedia/commons/5/5f/Galatasaray_S.K._Logo_2026.svg';\nconst PUMA_URL = 'https://upload.wikimedia.org/wikipedia/commons/c/c0/Leaping_puma_icon_-_black.svg';\n\nasync function loadSvg(url: string): Promise<ImageBitmap | null> {\n  try {\n    const controller = new AbortController();\n    const stop = setTimeout(() => controller.abort(), 8000);\n    try {\n      const response = await fetch(url, { mode: 'cors', cache: 'force-cache', signal: controller.signal });\n      if (!response.ok) return null;\n      const source = await response.text();\n      const bitmap = await createImageBitmap(new Blob([source], { type: 'image/svg+xml' }));\n      return bitmap;\n    } finally {\n      clearTimeout(stop);\n    }\n  } catch {\n    return null;\n  }\n}\n\nfunction star(ctx: OffscreenCanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number): void {\n  ctx.beginPath();\n  for (let i = 0; i < 10; i++) {\n    const a = -Math.PI / 2 + i * Math.PI / 5;\n    const r = i % 2 === 0 ? 1 : 0.43;\n    const x = cx + Math.cos(a) * rx * r;\n    const y = cy + Math.sin(a) * ry * r;\n    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);\n  }\n  ctx.closePath();\n  ctx.fill();\n}\n\nfunction drawFallbackCrest(ctx: OffscreenCanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {\n  ctx.save();\n  ctx.translate(x, y);\n  ctx.scale(w / 180, h / 230);\n  ctx.shadowColor = 'rgba(20,0,4,.24)';\n  ctx.shadowBlur = 3;\n  ctx.fillStyle = '#fff';\n  ctx.strokeStyle = '#252020';\n  ctx.lineWidth = 2;\n  ctx.beginPath();\n  ctx.ellipse(90, 115, 82, 108, 0, 0, Math.PI * 2);\n  ctx.fill();\n  ctx.stroke();\n  ctx.shadowBlur = 0;\n  // The interlocked Galatasaray G and S, drawn as two continuous heraldic bands.\n  ctx.strokeStyle = '#A51C39';\n  ctx.lineWidth = 21;\n  ctx.lineCap = 'butt';\n  ctx.lineJoin = 'round';\n  ctx.beginPath();\n  ctx.moveTo(132, 101);\n  ctx.bezierCurveTo(119, 66, 73, 52, 48, 82);\n  ctx.bezierCurveTo(22, 113, 31, 169, 75, 183);\n  ctx.bezierCurveTo(102, 192, 131, 178, 143, 154);\n  ctx.lineTo(143, 130);\n  ctx.lineTo(112, 130);\n  ctx.stroke();\n  ctx.strokeStyle = '#F4B000';\n  ctx.lineWidth = 20;\n  ctx.beginPath();\n  ctx.moveTo(123, 68);\n  ctx.bezierCurveTo(103, 51, 62, 54, 59, 79);\n  ctx.bezierCurveTo(56, 99, 93, 108, 115, 125);\n  ctx.bezierCurveTo(144, 148, 117, 174, 83, 167);\n  ctx.bezierCurveTo(72, 165, 62, 159, 54, 151);\n  ctx.stroke();\n  ctx.fillStyle = '#171313';\n  ctx.font = 'bold 22px Arial, sans-serif';\n  ctx.textAlign = 'center';\n  ctx.textBaseline = 'middle';\n  ctx.fillText('1905', 90, 133);\n  ctx.restore();\n}\n\nfunction drawPumaFallback(ctx: OffscreenCanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {\n  ctx.save();\n  ctx.translate(x, y);\n  ctx.scale(w / 340, h / 190);\n  ctx.fillStyle = '#C8102E';\n  ctx.beginPath();\n  ctx.moveTo(8, 116);\n  ctx.bezierCurveTo(31, 86, 61, 66, 111, 65);\n  ctx.bezierCurveTo(150, 65, 182, 80, 213, 75);\n  ctx.bezierCurveTo(244, 70, 261, 43, 278, 16);\n  ctx.bezierCurveTo(282, 41, 268, 62, 258, 76);\n  ctx.bezierCurveTo(283, 91, 307, 91, 332, 82);\n  ctx.bezierCurveTo(319, 110, 291, 120, 261, 108);\n  ctx.lineTo(242, 150);\n  ctx.lineTo(219, 150);\n  ctx.lineTo(223, 107);\n  ctx.bezierCurveTo(205, 103, 185, 99, 164, 97);\n  ctx.lineTo(137, 154);\n  ctx.lineTo(115, 154);\n  ctx.lineTo(126, 98);\n  ctx.bezierCurveTo(103, 97, 80, 90, 56, 84);\n  ctx.lineTo(30, 125);\n  ctx.lineTo(10, 122);\n  ctx.closePath();\n  ctx.fill();\n  ctx.restore();\n}\n\nfunction drawFlag(ctx: OffscreenCanvasRenderingContext2D, cx: number, cy: number, sx: number, sy: number): void {\n  const rx = 2.05 * sx, ry = 1.45 * sy;\n  ctx.save();\n  ctx.shadowColor = 'rgba(0,0,0,.22)';\n  ctx.shadowBlur = 2;\n  ctx.fillStyle = '#F7F3EB';\n  ctx.beginPath(); ctx.ellipse(cx, cy, rx * 1.12, ry * 1.12, 0, 0, Math.PI * 2); ctx.fill();\n  ctx.shadowBlur = 0;\n  ctx.fillStyle = '#D20B36';\n  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();\n  ctx.translate(cx, cy);\n  ctx.scale(sx, sy);\n  ctx.fillStyle = '#fff';\n  // Crescent cut as a clean crescent silhouette, not two overlapping circles with a visible seam.\n  ctx.beginPath();\n  ctx.arc(-0.28, 0, 0.86, -1.28, 1.28);\n  ctx.arc(0.19, 0, 0.73, 1.1, -1.1, true);\n  ctx.closePath();\n  ctx.fill();\n  star(ctx, 0.88, 0, 0.39, 0.39);\n  ctx.restore();\n}\n\nfunction drawHemBadge(ctx: OffscreenCanvasRenderingContext2D, cx: number, cy: number, sx: number, sy: number): void {\n  const rx = 0.82 * sx, ry = 0.82 * sy;\n  ctx.save();\n  ctx.fillStyle = '#171717';\n  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();\n  ctx.fillStyle = '#B7A06C';\n  ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.77, ry * 0.77, 0, 0, Math.PI * 2); ctx.strokeStyle = '#B7A06C'; ctx.lineWidth = 1.3; ctx.stroke();\n  ctx.font = 'bold 7px Arial, sans-serif';\n  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';\n  ctx.fillText('GS', cx, cy - 1);\n  ctx.font = '4px Arial, sans-serif';\n  ctx.fillText('1905', cx, cy + 5);\n  ctx.restore();\n}\n\n/** A high-resolution decal atlas. The UV units are the exact shirt-pattern units used by giysi.wgsl. */\nexport async function cinconFormaKur(g: Gpu): Promise<Record<string, GPUTexture | GPUSampler>> {\n  const canvas = new OffscreenCanvas(WIDTH, HEIGHT);\n  canvas.width = WIDTH;\n  canvas.height = HEIGHT;\n  const ctx = canvas.getContext('2d', { alpha: true });\n  if (!ctx) throw new Error('Forma baskı atlası için 2D canvas açılamadı.');\n  ctx.clearRect(0, 0, WIDTH, HEIGHT);\n  ctx.imageSmoothingEnabled = true;\n  ctx.imageSmoothingQuality = 'high';\n  const sx = WIDTH / 96;\n  const sy = HEIGHT / 37;\n  const px = (x: number): number => x * sx;\n  const py = (y: number): number => y * sy;\n\n  // Official 2026 Galatasaray crest (no stars): the five shirt stars are separately arranged in a horizontal row.\n  const [crest, puma] = await Promise.all([loadSvg(CREST_URL), loadSvg(PUMA_URL)]);\n  // Wearer's left chest = screen-right on a front-facing character. The official crest artwork is tall, not square.\n  const crestX = 25.6, crestY = 14.9, crestW = 5.35, crestH = 6.9;\n  // White oval woven badge base with a fine dark stitched perimeter.\n  ctx.save();\n  ctx.shadowColor = 'rgba(15,0,0,.22)';\n  ctx.shadowBlur = 2.2;\n  ctx.fillStyle = '#F7F5EF';\n  ctx.beginPath();\n  ctx.ellipse(px(crestX), py(crestY), px(crestW * 0.57), py(crestH * 0.53), 0, 0, Math.PI * 2);\n  ctx.fill();\n  ctx.shadowBlur = 0;\n  ctx.strokeStyle = '#252025';\n  ctx.lineWidth = Math.max(1, px(0.10));\n  ctx.stroke();\n  ctx.restore();\n  if (crest) {\n    ctx.save();\n    ctx.shadowColor = 'rgba(12,0,0,.24)';\n    ctx.shadowBlur = 2.8;\n    ctx.drawImage(crest, px(crestX - crestW / 2), py(crestY - crestH / 2), px(crestW), py(crestH));\n    ctx.restore();\n    crest.close();\n  } else {\n    drawFallbackCrest(ctx, px(crestX - crestW / 2), py(crestY - crestH / 2), px(crestW), py(crestH));\n  }\n\n  // Five stars: flat row above the crest, exactly as on the 26/27 PUMA home shirt.\n  ctx.fillStyle = '#F8B51B';\n  ctx.shadowColor = 'rgba(72,35,0,.25)';\n  ctx.shadowBlur = 1.2;\n  for (let i = 0; i < 5; i++) {\n    star(ctx, px(crestX + (i - 2) * 1.42), py(10.55), px(0.46), py(0.42));\n  }\n  ctx.shadowBlur = 0;\n\n  // PUMA leaping-cat mark in the yellow half (character's right chest).\n  const pumaX = 72.2, pumaY = 14.5, pumaW = 8.45, pumaH = 4.85;\n  if (puma) {\n    const temp = new OffscreenCanvas(560, 322);\n    temp.width = 560; temp.height = 322;\n    const tc = temp.getContext('2d');\n    if (tc) {\n      tc.drawImage(puma, 0, 0, temp.width, temp.height);\n      tc.globalCompositeOperation = 'source-in';\n      tc.fillStyle = '#C8102E';\n      tc.fillRect(0, 0, temp.width, temp.height);\n      ctx.drawImage(temp, px(pumaX - pumaW / 2), py(pumaY - pumaH / 2), px(pumaW), py(pumaH));\n    } else {\n      drawPumaFallback(ctx, px(pumaX - pumaW / 2), py(pumaY - pumaH / 2), px(pumaW), py(pumaH));\n    }\n    puma.close();\n  } else {\n    drawPumaFallback(ctx, px(pumaX - pumaW / 2), py(pumaY - pumaH / 2), px(pumaW), py(pumaH));\n  }\n\n  // Circular Turkish flag on the centre split.\n  drawFlag(ctx, px(48), py(14.7), sx, sy);\n\n  // Small authenticity/technology tab near the lower front hem, like the tiny dark mark on the product photo.\n  drawHemBadge(ctx, px(83.5), py(34.5), sx, sy);\n\n  const texture = g.d.createTexture({\n    label: 'Galatasaray 26/27 jersey decal atlas',\n    size: [WIDTH, HEIGHT],\n    format: 'rgba8unorm-srgb',\n    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST\n  });\n  const pixels = ctx.getImageData(0, 0, WIDTH, HEIGHT).data;\n  g.d.queue.writeTexture(\n    { texture },\n    pixels,\n    { offset: 0, bytesPerRow: WIDTH * 4, rowsPerImage: HEIGHT },\n    [WIDTH, HEIGHT]\n  );\n  const sampler = g.d.createSampler({\n    addressModeU: 'clamp-to-edge',\n    addressModeV: 'clamp-to-edge',\n    magFilter: 'linear',\n    minFilter: 'linear',\n    mipmapFilter: 'linear'\n  });\n  return { gsFormaTex: texture, gsFormaSampler: sampler };\n}\n";
 await write('src/giysi/cincon-forma.ts', jerseyModule);
 
 let garment = await read('src/giysi/ek.ts');
