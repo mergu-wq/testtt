@@ -7,8 +7,9 @@ On every push to main or a `fix/**` branch (and on manual dispatch), GitHub Acti
 2. Applies the Cincon overlay from addon/oyun.ts.
 3. Runs npm ci, npm run typecheck, and npm run build.
 4. Opens the built site in Chromium, loads the arms-only overlay, and checks the six game controls.
-5. Triggers all six motion clips and verifies that the armature pose actually changes over rendered frames; a changed button/debug label alone is not counted as an animation pass.
-6. Waits a bounded time for Nobody's face renderer. If it reaches the interactive `isik` phase, the test presses all six real UI controls and checks that each hit reaches Nobody. If it does not, the report explicitly marks face integration as skipped rather than claiming it passed.
-7. Uploads the dist build, browser-test report, and (when Chromium can capture it) a screenshot as an Actions artifact.
+5. Triggers all six motion actions and verifies that the armature pose actually changes over rendered frames; a changed button/debug label alone is not counted as an animation pass.
+6. Uses the CMU source's strike-contact timestamps to verify that the face-impact callback fires at the authored contact point (within 80 ms). The in-game face reaction is triggered at that contact point, not at the beginning of the arm motion.
+7. Waits a bounded time for Nobody's face renderer. If it reaches the interactive `isik` phase, the test presses all six real UI controls and checks that each hit reaches Nobody. If it does not, the report explicitly marks face integration as skipped rather than claiming it passed.
+8. Uploads the dist build, browser-test report, and (when Chromium can capture it) a screenshot as an Actions artifact.
 
 The browser report separates arms-only motion verification from full face/worker integration. WebGPU availability is reported separately because hosted virtual machines may not expose the same GPU backend as a desktop browser.
