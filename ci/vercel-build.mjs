@@ -28,7 +28,7 @@ try {
 
   // Re-use the exact, tested overlay patcher against the fresh original source.
   const patcher = path.join(root, 'ci/apply-addon.mjs');
-  const patch = spawnSync(process.execPath, [patcher], { cwd: root, stdio: 'inherit' });
+  const patch = spawnSync(process.execPath, [patcher], { cwd: root, stdio: 'inherit', env: { ...process.env, CINCON_UPSTREAM_DIR: upstream } });
   if (patch.error) throw patch.error;
   if (patch.status !== 0) throw new Error('Could not apply Cincon addon.');
 
