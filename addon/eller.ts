@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
   }
 }
 
@@ -32,7 +32,7 @@ type ArmBones = {
   fingersR: THREE.Object3D[];
 };
 type BasePose = Map<THREE.Object3D, THREE.Quaternion>;
-type RunningMove = { name: ClipName; time: number; side: CinconHandSide; openPalm: boolean; speed: number; impactTime: number; impactTriggered: boolean; impactTimer?: number; onImpact?: () => void };
+type RunningMove = { name: ClipName; time: number; side: CinconHandSide; openPalm: boolean; speed: number; impactTime: number; impactTriggered: boolean; impactTimer?: number; startedAt: number; onImpact?: () => void };
 
 const decoded = new Map<ClipName, Clip>();
 function decodeClip(name: ClipName): Clip {
@@ -421,18 +421,21 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
 
     let restartRenderLoop: (() => void) | null = null;
-    const triggerImpact = (active: RunningMove): void => {
+    const triggerImpact = (active: RunningMove, source: 'frame' | 'timer' | 'end'): void => {
       if (active.impactTriggered) return;
       active.impactTriggered = true;
       if (active.impactTimer) window.clearTimeout(active.impactTimer);
-      active.time = Math.max(active.time, active.impactTime);
-      const actual = active.time;
-      const error = actual - active.impactTime;
+      const expected = active.impactTime / active.speed;
+      const wallActual = Math.max(0, (performance.now() - active.startedAt) / 1000);
+      const animationActual = active.time / active.speed;
       if (window.__cinconArms) {
         window.__cinconArms.impactFired = true;
-        window.__cinconArms.impactExpected = active.impactTime / active.speed;
-        window.__cinconArms.impactActual = actual / active.speed;
-        window.__cinconArms.impactError = error / active.speed;
+        window.__cinconArms.impactExpected = expected;
+        window.__cinconArms.impactActual = wallActual;
+        window.__cinconArms.impactError = wallActual - expected;
+        window.__cinconArms.impactAnimationActual = animationActual;
+        window.__cinconArms.impactAnimationError = animationActual - expected;
+        window.__cinconArms.impactSource = source;
       }
       try { active.onImpact?.(); } catch (error) { console.error('[CINCON_IMPACT_CALLBACK]', error); }
     };
@@ -440,11 +443,11 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const config = clipFor(move, side);
       const clip = decodeClip(config.name);
       if (running?.impactTimer) window.clearTimeout(running.impactTimer);
-      const active: RunningMove = { ...config, time: 0, side, impactTime: clip.impactTime, impactTriggered: false, onImpact };
+      const active: RunningMove = { ...config, time: 0, side, impactTime: clip.impactTime, impactTriggered: false, startedAt: performance.now(), onImpact };
       running = active;
       // The authored CMU contact timestamp is wall-clock scheduled as a safety net;
       // face impact must not depend on a browser RAF callback surviving a GPU stall.
-      active.impactTimer = window.setTimeout(() => triggerImpact(active), Math.max(0, clip.impactTime / config.speed) * 1000);
+      active.impactTimer = window.setTimeout(() => triggerImpact(active, 'timer'), Math.max(0, clip.impactTime / config.speed) * 1000);
       activeClip = config.name;
       motionFrames = 0;
       maxPoseDelta = 0;
@@ -501,11 +504,26 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         running.time += dt * running.speed;
         const active = running;
         const clip = decodeClip(active.name);
-        if (!active.impactTriggered && active.time >= active.impactTime) triggerImpact(active);
+        if (!active.impactTriggered && active.time >= active.impactTime) triggerImpact(active, 'frame');
         if (active.time > clip.duration) {
-          // Fail safe: never leave a face hit waiting if a clip is malformed or interrupted at its end.
-          if (!active.impactTriggered) triggerImpact(active);
+          // Sample the authored final CMU frame before beginning recovery; never jump over the clip endpoint.
+          active.time = clip.duration;
+          applyMocap(active.name, active.time);
+          motionFrames++;
           motionProgress = 1;
+          let finalPoseDelta = 0;
+          for (const bone of measuredPoseNodes) {
+            const base = basePose.get(bone);
+            if (base) finalPoseDelta += 1 - Math.min(1, Math.abs(base.dot(bone.quaternion)));
+          }
+          maxPoseDelta = Math.max(maxPoseDelta, finalPoseDelta);
+          if (window.__cinconArms) {
+            window.__cinconArms.animationFrames = motionFrames;
+            window.__cinconArms.poseDelta = maxPoseDelta;
+            window.__cinconArms.animationProgress = 1;
+          }
+          // Fail safe: never leave a face hit waiting if a clip is malformed or interrupted at its end.
+          if (!active.impactTriggered) triggerImpact(active, 'end');
           clipCompleted = true;
           animationState = 'recovering';
           if (window.__cinconArms) {
