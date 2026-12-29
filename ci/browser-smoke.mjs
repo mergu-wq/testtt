@@ -102,7 +102,7 @@ try {
     try {
       await page.waitForFunction(() => {
         const state = window.__cinconArms;
-        return Boolean(state?.impactFired) && Math.abs(state?.impactError ?? 99) <= 0.08;
+        return Boolean(state?.impactFired) && Math.abs(state?.impactError ?? 99) <= 0.08 && Math.abs(state?.impactAnimationError ?? 99) <= 0.08;
       }, null, { polling: 100, timeout: 5000 });
     } catch (error) {
       const state = await page.evaluate(() => ({
@@ -115,6 +115,9 @@ try {
         impactExpected: window.__cinconArms?.impactExpected,
         impactActual: window.__cinconArms?.impactActual,
         impactError: window.__cinconArms?.impactError,
+        impactAnimationActual: window.__cinconArms?.impactAnimationActual,
+        impactAnimationError: window.__cinconArms?.impactAnimationError,
+        impactSource: window.__cinconArms?.impactSource,
         renderStallRecoveries: window.__cinconArms?.renderStallRecoveries,
         lastRenderAt: window.__cinconArms?.lastRenderAt
       }));
@@ -164,6 +167,9 @@ try {
       impactExpected: window.__cinconArms?.impactExpected ?? null,
       impactActual: window.__cinconArms?.impactActual ?? null,
       impactError: window.__cinconArms?.impactError ?? null,
+      impactAnimationActual: window.__cinconArms?.impactAnimationActual ?? null,
+      impactAnimationError: window.__cinconArms?.impactAnimationError ?? null,
+      impactSource: window.__cinconArms?.impactSource ?? 'unknown',
       animationState: window.__cinconArms?.animationState ?? 'unknown',
       clipCompleted: window.__cinconArms?.clipCompleted ?? false,
       recoveryComplete: window.__cinconArms?.recoveryComplete ?? false,
