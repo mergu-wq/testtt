@@ -6,6 +6,7 @@ export type CinconHandSide = 'L' | 'R';
 export type CinconMove = 'left' | 'right' | 'slap' | 'kick' | 'head' | 'nose';
 export interface CinconArmsController {
   hit(move: CinconMove, side: CinconHandSide): void;
+  visible(show: boolean): void;
   dispose(): void;
   readonly state: 'loading' | 'ready' | 'failed';
 }
@@ -143,9 +144,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     model.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const keep = mesh.name.toLowerCase().includes('arms');
-      mesh.visible = keep;
-      if (!keep) return;
+      mesh.visible = true;
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const material of materials) {
         const mat = material as THREE.MeshStandardMaterial;
@@ -286,13 +285,13 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       camera.updateProjectionMatrix();
     };
     window.addEventListener('resize', resize, { passive: true });
-    canvas.style.opacity = '1';
     requestAnimationFrame(render);
     window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh' };
 
     return {
       state: 'ready',
       hit,
+      visible(show: boolean): void { canvas.style.opacity = show ? '1' : '0'; },
       dispose(): void {
         disposed = true;
         window.removeEventListener('resize', resize);
