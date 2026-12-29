@@ -61,10 +61,9 @@ try {
   }
   await page.waitForFunction(() => Boolean(window.nobody?.durum), null, { timeout: 30000 });
   const gpu = await page.evaluate(() => Boolean(navigator.gpu));
-  try {
-    await page.waitForFunction(() => window.nobody?.durum.evre === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(window.nobody?.durum.evre ?? ''), null, { timeout: 150000 });
-  } catch {}
-  const phase = await page.evaluate(() => window.nobody.durum.evre);
+  // The six hand clips are independent of the slower face/WebGPU startup.
+  // Record the current face phase without blocking the animation verification on it.
+  const phase = await page.evaluate(() => window.nobody?.durum?.evre ?? 'unknown');
 
   if (!gpu || phase !== 'isik') {
     try {
