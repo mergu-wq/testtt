@@ -70,10 +70,25 @@ try {
       const state = window.__cinconArms;
       return (state?.animationFrames ?? 0) >= 2 && (state?.poseDelta ?? 0) > 0.0001;
     }, null, { timeout: 8000 });
-    await page.waitForFunction(() => {
-      const state = window.__cinconArms;
-      return Boolean(state?.impactFired) && Math.abs(state?.impactError ?? 99) <= 0.08;
-    }, null, { timeout: 5000 });
+    try {
+      await page.waitForFunction(() => {
+        const state = window.__cinconArms;
+        return Boolean(state?.impactFired) && Math.abs(state?.impactError ?? 99) <= 0.08;
+      }, null, { timeout: 5000 });
+    } catch (error) {
+      const state = await page.evaluate(() => ({
+        lastMove: window.__cinconArms?.lastMove,
+        activeClip: window.__cinconArms?.activeClip,
+        animationFrames: window.__cinconArms?.animationFrames,
+        poseDelta: window.__cinconArms?.poseDelta,
+        animationProgress: window.__cinconArms?.animationProgress,
+        impactFired: window.__cinconArms?.impactFired,
+        impactExpected: window.__cinconArms?.impactExpected,
+        impactActual: window.__cinconArms?.impactActual,
+        impactError: window.__cinconArms?.impactError
+      }));
+      throw new Error('Impact contact assertion failed for ' + expected + ': ' + JSON.stringify(state) + '; ' + String(error));
+    }
     animationReports.push(await page.evaluate(() => ({
       clip: window.__cinconArms?.activeClip ?? 'unknown',
       frames: window.__cinconArms?.animationFrames ?? 0,
