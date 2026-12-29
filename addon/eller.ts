@@ -32,7 +32,7 @@ type ArmBones = {
   fingersR: THREE.Object3D[];
 };
 type BasePose = Map<THREE.Object3D, THREE.Quaternion>;
-type RunningMove = { name: ClipName; time: number; side: CinconHandSide; openPalm: boolean; speed: number; impactTime: number; impactTriggered: boolean; onImpact?: () => void };
+type RunningMove = { name: ClipName; time: number; side: CinconHandSide; openPalm: boolean; speed: number; impactTime: number; impactTriggered: boolean; impactTimer?: number; onImpact?: () => void };
 
 const decoded = new Map<ClipName, Clip>();
 function decodeClip(name: ClipName): Clip {
@@ -391,10 +391,31 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       }
     };
 
+    let restartRenderLoop: (() => void) | null = null;
+    const triggerImpact = (active: RunningMove): void => {
+      if (active.impactTriggered) return;
+      active.impactTriggered = true;
+      if (active.impactTimer) window.clearTimeout(active.impactTimer);
+      active.time = Math.max(active.time, active.impactTime);
+      const actual = active.time;
+      const error = actual - active.impactTime;
+      if (window.__cinconArms) {
+        window.__cinconArms.impactFired = true;
+        window.__cinconArms.impactExpected = active.impactTime / active.speed;
+        window.__cinconArms.impactActual = actual / active.speed;
+        window.__cinconArms.impactError = error / active.speed;
+      }
+      try { active.onImpact?.(); } catch (error) { console.error('[CINCON_IMPACT_CALLBACK]', error); }
+    };
     const hit = (move: CinconMove, side: CinconHandSide, onImpact?: () => void): void => {
       const config = clipFor(move, side);
       const clip = decodeClip(config.name);
-      running = { ...config, time: 0, side, impactTime: clip.impactTime, impactTriggered: false, onImpact };
+      if (running?.impactTimer) window.clearTimeout(running.impactTimer);
+      const active: RunningMove = { ...config, time: 0, side, impactTime: clip.impactTime, impactTriggered: false, onImpact };
+      running = active;
+      // The authored CMU contact timestamp is wall-clock scheduled as a safety net;
+      // face impact must not depend on a browser RAF callback surviving a GPU stall.
+      active.impactTimer = window.setTimeout(() => triggerImpact(active), Math.max(0, clip.impactTime / config.speed) * 1000);
       activeClip = config.name;
       motionFrames = 0;
       maxPoseDelta = 0;
@@ -402,6 +423,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       recoveryFrom.clear();
       recoveryProgress = 1;
       lastMove = move + ':' + side;
+      restartRenderLoop?.();
       if (window.__cinconArms) {
         window.__cinconArms.lastMove = lastMove;
         window.__cinconArms.activeClip = activeClip;
@@ -420,19 +442,6 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     let lastRenderAt = performance.now();
     let renderStallRecoveries = 0;
     let watchdogHandle = 0;
-    const triggerImpact = (active: RunningMove): void => {
-      if (active.impactTriggered) return;
-      active.impactTriggered = true;
-      const actual = active.time;
-      const error = actual - active.impactTime;
-      if (window.__cinconArms) {
-        window.__cinconArms.impactFired = true;
-        window.__cinconArms.impactExpected = active.impactTime / active.speed;
-        window.__cinconArms.impactActual = actual / active.speed;
-        window.__cinconArms.impactError = error / active.speed;
-      }
-      try { active.onImpact?.(); } catch (error) { console.error('[CINCON_IMPACT_CALLBACK]', error); }
-    };
     const render = (): void => {
       if (disposed) { loopActive = false; frameHandle = 0; return; }
       if (canvas.style.opacity === '0') { loopActive = false; frameHandle = 0; if (window.__cinconArms) window.__cinconArms.rendering = false; return; }
@@ -477,6 +486,15 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (window.__cinconArms) { window.__cinconArms.renderFrames = renderedFrames; window.__cinconArms.lastRenderAt = lastRenderAt; }
       frameHandle = requestAnimationFrame(render);
     };
+    restartRenderLoop = (): void => {
+      if (disposed || canvas.style.opacity === '0') return;
+      if (frameHandle) cancelAnimationFrame(frameHandle);
+      loopActive = true;
+      lastFrame = performance.now();
+      lastRenderAt = lastFrame;
+      if (window.__cinconArms) window.__cinconArms.rendering = true;
+      frameHandle = requestAnimationFrame(render);
+    };
     const setVisible = (show: boolean): void => {
       canvas.style.opacity = show ? '1' : '0';
       if (!show) {
@@ -485,11 +503,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         loopActive = false;
         if (window.__cinconArms) window.__cinconArms.rendering = false;
       } else if (!loopActive && !disposed) {
-        loopActive = true;
-        if (window.__cinconArms) window.__cinconArms.rendering = true;
-        lastFrame = performance.now();
-        lastRenderAt = lastFrame;
-        frameHandle = requestAnimationFrame(render);
+        restartRenderLoop?.();
       }
     };
     // Recover from browser/GPU scheduling stalls. A visible arms overlay must not leave
@@ -511,12 +525,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     }, 500);
     const onVisibilityChange = (): void => {
       if (document.visibilityState !== 'visible' || canvas.style.opacity === '0' || disposed) return;
-      if (frameHandle) cancelAnimationFrame(frameHandle);
-      lastFrame = performance.now();
-      lastRenderAt = lastFrame;
-      if (!loopActive) loopActive = true;
-      if (window.__cinconArms) window.__cinconArms.rendering = true;
-      frameHandle = requestAnimationFrame(render);
+      restartRenderLoop?.();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     const resize = (): void => {
@@ -535,6 +544,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       dispose(): void {
         disposed = true;
         window.clearInterval(watchdogHandle);
+        if (running?.impactTimer) window.clearTimeout(running.impactTimer);
         if (frameHandle) cancelAnimationFrame(frameHandle);
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', resize);
