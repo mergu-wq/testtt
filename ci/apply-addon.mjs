@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const root = path.resolve(process.env.CINCON_UPSTREAM_DIR || 'upstream');
 const read = (p) => fs.readFile(path.join(root, p), 'utf8');
@@ -8,6 +9,20 @@ const write = (p, s) => fs.writeFile(path.join(root, p), s, 'utf8');
 const addon = await fs.readFile('addon/oyun.ts', 'utf8');
 await fs.mkdir(path.join(root, 'src/cincon'), { recursive: true });
 await fs.writeFile(path.join(root, 'src/cincon/oyun.ts'), addon, 'utf8');
+for (const asset of ['eller.ts', 'mocap.ts']) {
+  const contents = await fs.readFile(path.join('addon', asset), 'utf8');
+  await fs.writeFile(path.join(root, 'src/cincon', asset), contents, 'utf8');
+}
+
+// Three.js is used only by the transparent first-person arms overlay.
+// Regenerate the upstream lockfile so both GitHub Actions and Vercel can use npm ci.
+const packageJson = JSON.parse(await read('package.json'));
+packageJson.dependencies ||= {};
+packageJson.dependencies.three = '0.180.0';
+await write('package.json', JSON.stringify(packageJson, null, 2) + '\\n');
+const lockUpdate = spawnSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: root, stdio: 'inherit', shell: false });
+if (lockUpdate.error) throw lockUpdate.error;
+if (lockUpdate.status !== 0) throw new Error('Could not update the Nobody lockfile with Three.js.');
 
 let main = await read('src/sayfa/ana.ts');
 const startupErrorAnchor = "case 'nefes': ses.nefes(m.v); break; case 'yok': olmadi(m.neden, m.bellek); break;";
@@ -267,4 +282,4 @@ else if (!decalShader.includes('textureSampleGrad(gsFormaTex')) throw new Error(
 await write('src/giysi/giysi.wgsl', decalShader);
 
 
-console.log('Cincon addon: detailed Galatasaray 2026/27 crest and 18–60 age slider applied.');
+console.log('Cincon addon: Galatasaray kit, 18–60 age slider, CMU strike mocap and CC-BY first-person arms applied.');
