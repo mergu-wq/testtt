@@ -75,6 +75,7 @@ function mount(api: NobodyApi): void {
   type HandsController = { hit: (move: HitId, side: Side) => void; visible: (show: boolean) => void; dispose: () => void };
   let hands: HandsController | null = null;
   let handsLoading = false;
+  const armsDebug = new URLSearchParams(location.search).get('armsDebug') === '1';
   let pendingHit: { move: HitId; side: Side } | null = null;
   const countEl = root.querySelector('#cg-count') as HTMLSpanElement;
   const hitFx = root.querySelector('#cg-hitfx') as HTMLDivElement;
@@ -89,6 +90,7 @@ function mount(api: NobodyApi): void {
     try {
       const controller = await cinconEllerKur(root);
       hands = controller;
+      if (armsDebug && window.__cinconArms) window.__cinconArms.hitTest = (move, side) => controller.hit(move, side);
       controller.visible(api.durum.evre === 'isik');
       if (pendingHit) { controller.hit(pendingHit.move, pendingHit.side); pendingHit = null; }
       if (ready) { status.textContent = 'OYUN HAZIR · 3D ELLER HAZIR'; status.className = 'ready'; }
@@ -163,7 +165,7 @@ function mount(api: NobodyApi): void {
       status.className = 'error';
     }
   };
-  if (new URLSearchParams(location.search).get('armsDebug') === '1') void loadHands();
+  if (armsDebug) void loadHands();
   check();
   window.setInterval(check, 300);
 }
