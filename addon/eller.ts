@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; fallbackFrameCount?: number; lastFrameScheduler?: string; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number };
   }
 }
 
@@ -437,6 +437,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       }
     };
     let frameHandle = 0;
+    let fallbackFrameHandle = 0;
+    let framePending = false;
+    let fallbackFrameCount = 0;
+    let lastFrameScheduler = 'none';
+    let cancelScheduledFrame: () => void = () => {};
+    let scheduleFrame: () => void = () => {};
     let loopActive = false;
     let renderedFrames = 0;
     let lastRenderAt = performance.now();
@@ -485,23 +491,49 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       renderer!.render(scene, camera);
       renderedFrames++;
       if (window.__cinconArms) { window.__cinconArms.renderFrames = renderedFrames; window.__cinconArms.lastRenderAt = lastRenderAt; }
-      frameHandle = requestAnimationFrame(render);
+      scheduleFrame();
+    };
+    cancelScheduledFrame = (): void => {
+      framePending = false;
+      if (frameHandle) cancelAnimationFrame(frameHandle);
+      if (fallbackFrameHandle) window.clearTimeout(fallbackFrameHandle);
+      frameHandle = 0;
+      fallbackFrameHandle = 0;
+    };
+    scheduleFrame = (): void => {
+      if (disposed || framePending) return;
+      framePending = true;
+      const drawNext = (source: 'raf' | 'timeout'): void => {
+        if (!framePending) return;
+        cancelScheduledFrame();
+        lastFrameScheduler = source;
+        if (source === 'timeout') fallbackFrameCount++;
+        if (window.__cinconArms) {
+          window.__cinconArms.lastFrameScheduler = lastFrameScheduler;
+          window.__cinconArms.fallbackFrameCount = fallbackFrameCount;
+        }
+        render();
+      };
+      frameHandle = requestAnimationFrame(() => drawNext('raf'));
+      // Some headless/WebGL implementations deliver one RAF and then stop scheduling
+      // callbacks despite a visible document. Keep the actual pose/render loop alive
+      // with a wall-clock fallback; the single-pending guard prevents double draws.
+      fallbackFrameHandle = window.setTimeout(() => drawNext('timeout'), 34);
     };
     restartRenderLoop = (): void => {
       if (disposed || canvas.style.opacity === '0') return;
-      if (frameHandle) cancelAnimationFrame(frameHandle);
+      cancelScheduledFrame();
       loopActive = true;
       renderLoopRestarts++;
       lastFrame = performance.now();
       lastRenderAt = lastFrame;
       if (window.__cinconArms) { window.__cinconArms.rendering = true; window.__cinconArms.renderLoopRestarts = renderLoopRestarts; }
-      frameHandle = requestAnimationFrame(render);
+      scheduleFrame();
     };
     const setVisible = (show: boolean): void => {
       canvas.style.opacity = show ? '1' : '0';
       if (!show) {
-        if (frameHandle) cancelAnimationFrame(frameHandle);
-        frameHandle = 0;
+        cancelScheduledFrame();
         loopActive = false;
         if (window.__cinconArms) window.__cinconArms.rendering = false;
       } else if (!loopActive && !disposed) {
@@ -514,7 +546,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (disposed || !loopActive || canvas.style.opacity === '0' || document.visibilityState !== 'visible') return;
       const stalledFor = performance.now() - lastRenderAt;
       if (stalledFor < 750) return;
-      if (frameHandle) cancelAnimationFrame(frameHandle);
+      cancelScheduledFrame();
       lastFrame = performance.now();
       lastRenderAt = lastFrame;
       renderStallRecoveries++;
@@ -523,7 +555,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         window.__cinconArms.lastRenderAt = lastRenderAt;
         window.__cinconArms.rendering = true;
       }
-      frameHandle = requestAnimationFrame(render);
+      scheduleFrame();
     }, 500);
     const onVisibilityChange = (): void => {
       if (document.visibilityState !== 'visible' || canvas.style.opacity === '0' || disposed) return;
@@ -537,7 +569,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (window.__cinconArms) window.__cinconArms.debug = cameraDebug;
     };
     window.addEventListener('resize', resize, { passive: true });
-    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug, showTest: setVisible, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, lastRenderAt };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug, showTest: setVisible, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', lastRenderAt };
 
     return {
       state: 'ready',
@@ -547,7 +579,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         disposed = true;
         window.clearInterval(watchdogHandle);
         if (running?.impactTimer) window.clearTimeout(running.impactTimer);
-        if (frameHandle) cancelAnimationFrame(frameHandle);
+        cancelScheduledFrame();
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', resize);
         renderer?.dispose();
