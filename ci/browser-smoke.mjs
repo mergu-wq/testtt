@@ -31,7 +31,14 @@ try {
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const pageErrors = [];
+  const diagnostics = [];
   page.on('pageerror', (error) => pageErrors.push(String(error)));
+  page.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warning') diagnostics.push('page ' + message.type() + ': ' + message.text()); });
+  page.on('worker', (worker) => {
+    diagnostics.push('worker started: ' + worker.url());
+    worker.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warning') diagnostics.push('worker ' + message.type() + ': ' + message.text()); });
+    worker.on('close', () => diagnostics.push('worker closed: ' + worker.url()));
+  });
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#cg-panel', { timeout: 30000 });
   const buttonCount = await page.locator('#cg-buttons button').count();
@@ -48,8 +55,10 @@ try {
       await page.waitForFunction(() => window.nobody?.durum.evre === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'guvensiz'].includes(window.nobody?.durum.evre ?? ''), null, { timeout: 120000 });
     } catch {}
     phase = await page.evaluate(() => window.nobody.durum.evre);
+    const gpuDetail = await page.evaluate(() => document.documentElement.dataset.cinconGpuError || '');
+    const panelStatus = await page.locator('#cg-status').textContent().catch(() => '');
     if (phase !== 'isik') {
-      report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=AVAILABLE_BUT_CHARACTER_NOT_READY\nPHASE=' + phase + '\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\n';
+      report = 'UI_SMOKE=PASS\nBUTTONS=' + buttonCount + '\nWEBGPU=AVAILABLE_BUT_CHARACTER_NOT_READY\nPHASE=' + phase + '\nGPU_ERROR=' + gpuDetail + '\nSTATUS=' + (panelStatus || '') + '\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\n';
     } else {
       for (let i = 0; i < buttonCount; i++) {
         await page.locator('#cg-buttons button').nth(i).click();
