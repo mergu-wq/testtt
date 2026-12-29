@@ -141,7 +141,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const loader = new GLTFLoader();
     const gltf = await loader.parseAsync(JSON.stringify(doc), ASSET_ROOT);
     const model = gltf.scene;
-    model.scale.setScalar(0.01);
+    model.scale.setScalar(1);
     model.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -159,23 +159,30 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     scene.add(model);
     model.updateMatrixWorld(true);
 
+    const armsBounds = new THREE.Box3();
+    model.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh && mesh.visible) armsBounds.expandByObject(mesh);
+    });
+    const armsCenter = armsBounds.isEmpty() ? new THREE.Vector3(0, 0, 0) : armsBounds.getCenter(new THREE.Vector3());
     const anchor = model.getObjectByName('Camera');
     const camera = new THREE.PerspectiveCamera(58, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.01, 25);
     if (anchor) {
       const position = anchor.getWorldPosition(new THREE.Vector3());
-      const rotation = anchor.getWorldQuaternion(new THREE.Quaternion());
       camera.position.copy(position);
-      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(rotation).normalize();
-      camera.lookAt(position.clone().add(forward));
+      // The exported Sketchfab helper camera retains the FBX positive-Z forward axis.
+      // Aim at the actual arms mesh bounds instead of interpreting that helper quaternion as a Three.js camera.
+      camera.lookAt(armsCenter);
     } else {
-      camera.position.set(0, 0.22, -0.12);
-      camera.lookAt(0, 0.18, 0.6);
+      camera.position.copy(armsCenter).add(new THREE.Vector3(0, 0.45, -0.55));
+      camera.lookAt(armsCenter);
     }
     camera.updateProjectionMatrix();
 
     camera.updateMatrixWorld(true);
     model.updateMatrixWorld(true);
-    const modelBounds = new THREE.Box3().setFromObject(model);
+    model.updateMatrixWorld(true);
+    const modelBounds = armsBounds;
     const modelCenter = modelBounds.getCenter(new THREE.Vector3());
     const modelSize = modelBounds.getSize(new THREE.Vector3());
     const projectedCenter = modelCenter.clone().project(camera);
