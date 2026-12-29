@@ -228,6 +228,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         name: mesh.name,
         visible: mesh.visible,
         vertices: mesh.geometry.attributes.position?.count ?? 0,
+        triangles: mesh.geometry.index ? mesh.geometry.index.count / 3 : 0,
+        skeletonJoints: mesh.isSkinnedMesh ? (mesh as THREE.SkinnedMesh).skeleton.bones.length : 0,
         materialMaps: (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((material) => {
           const mat = material as THREE.MeshStandardMaterial;
           return { baseColor: Boolean(mat.map), normal: Boolean(mat.normalMap), roughness: Boolean(mat.roughnessMap), metalness: Boolean(mat.metalnessMap) };
