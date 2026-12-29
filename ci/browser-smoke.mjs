@@ -71,7 +71,7 @@ try {
     try {
       await page.waitForFunction(() => {
         const state = window.__cinconArms;
-        return (state?.animationFrames ?? 0) >= 2 && (state?.poseDelta ?? 0) > 0.0001;
+        return (state?.animationFrames ?? 0) >= 3 && (state?.poseDelta ?? 0) > 0.0001 && (state?.animationProgress ?? 0) > 0.005;
       }, null, { polling: 100, timeout: 8000 });
     } catch (error) {
       const poseState = await page.evaluate(() => ({
@@ -82,6 +82,8 @@ try {
         renderFrames: window.__cinconArms?.renderFrames,
         rendering: window.__cinconArms?.rendering,
         renderLoopRestarts: window.__cinconArms?.renderLoopRestarts,
+        fallbackFrameCount: window.__cinconArms?.fallbackFrameCount,
+        lastFrameScheduler: window.__cinconArms?.lastFrameScheduler,
         renderStallRecoveries: window.__cinconArms?.renderStallRecoveries,
         lastRenderAt: window.__cinconArms?.lastRenderAt,
         opacity: document.querySelector('#cincon-arms-canvas')?.style.opacity,
@@ -120,7 +122,9 @@ try {
       impactFired: window.__cinconArms?.impactFired ?? false,
       impactExpected: window.__cinconArms?.impactExpected ?? null,
       impactActual: window.__cinconArms?.impactActual ?? null,
-      impactError: window.__cinconArms?.impactError ?? null
+      impactError: window.__cinconArms?.impactError ?? null,
+      fallbackFrameCount: window.__cinconArms?.fallbackFrameCount ?? 0,
+      lastFrameScheduler: window.__cinconArms?.lastFrameScheduler ?? 'unknown'
     })));
   }
 
