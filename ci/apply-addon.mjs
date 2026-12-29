@@ -9,6 +9,24 @@ const write = (p, s) => fs.writeFile(path.join(root, p), s, 'utf8');
 const addon = await fs.readFile('addon/oyun.ts', 'utf8');
 await fs.mkdir(path.join(root, 'src/cincon'), { recursive: true });
 await fs.writeFile(path.join(root, 'src/cincon/oyun.ts'), addon, 'utf8');
+
+// Stage the Creative Commons arms asset into this deployment so the browser
+// loads it from the same origin (no runtime GitHub/CORS dependency).
+const armsPublic = path.join(root, 'public', 'cincon-arms');
+await fs.mkdir(path.join(armsPublic, 'textures'), { recursive: true });
+const armsSource = 'https://raw.githubusercontent.com/Ayush-Mohanty/FPS-Arms-3D/main/Models/fps_ak-74m_animations/';
+for (const item of [
+  ['scene.gltf', 'scene.gltf'],
+  ['scene.bin', 'scene.bin'],
+  ['textures/arms_baseColor.png', 'textures/arms_baseColor.png']
+]) {
+  const response = await fetch(armsSource + item[0], { redirect: 'follow' });
+  if (!response.ok) throw new Error('Could not stage FPS arms asset ' + item[0] + ': HTTP ' + response.status);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  await fs.writeFile(path.join(armsPublic, item[1]), bytes);
+  console.log('Staged first-person arms asset: ' + item[1] + ' (' + bytes.length + ' bytes)');
+}
+
 for (const asset of ['eller.ts', 'mocap.ts']) {
   const contents = await fs.readFile(path.join('addon', asset), 'utf8');
   await fs.writeFile(path.join(root, 'src/cincon', asset), contents, 'utf8');
