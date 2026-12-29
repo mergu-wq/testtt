@@ -266,7 +266,7 @@ const crestDesign = [
 jerseyShader = jerseyShader.slice(0, designStart) + crestDesign + jerseyShader.slice(designEnd);
 const oldRk = 'var ort = 0.0; var ipk = 1.0; var rk = gy[2].rgb;';
 const simpleRk = 'var ort = 0.0; var ipk = 1.0; var rk = cinconFormaRenk(v.u);';
-const newRk = String.raw`var ort = 0.0; var ipk = 1.0; var rk = cinconFormaRenk(v.u); let formaFront = v.u.x <= f32(NF); if (formaFront && v.u.z < 0.5) { let formaUv = vec2f(clamp(v.u.x / f32(NF), 0.0, 1.0), clamp(v.u.y / f32(R - 1u), 0.0, 1.0)); let formaDecal = textureSampleGrad(gsFormaTex, gsFormaSampler, formaUv, dpdx(formaUv), dpdy(formaUv)); rk = mix(rk, formaDecal.rgb, formaDecal.a); }`;
+const newRk = String.raw`var ort = 0.0; var ipk = 1.0; var rk = cinconFormaRenk(v.u); let formaFront = v.u.x <= f32(NF); let formaUv = vec2f(clamp(v.u.x / f32(NF), 0.0, 1.0), clamp(v.u.y / f32(R - 1u), 0.0, 1.0)); let formaDx = dpdx(formaUv); let formaDy = dpdy(formaUv); let formaDecal = textureSampleGrad(gsFormaTex, gsFormaSampler, formaUv, formaDx, formaDy); if (formaFront && v.u.z < 0.5) { rk = mix(rk, formaDecal.rgb, formaDecal.a); }`;
 if (jerseyShader.includes(oldRk)) jerseyShader = jerseyShader.replace(oldRk, newRk);
 else if (jerseyShader.includes(simpleRk)) jerseyShader = jerseyShader.replace(simpleRk, newRk);
 else if (!jerseyShader.includes(newRk)) throw new Error('Nobody shirt colour binding anchor not found; upstream source changed.');
