@@ -151,6 +151,38 @@ if (!worker.includes(startupProbeAnchor)) throw new Error('Startup probe anchor 
 if (!worker.includes("cinconStartupProbe('all-startup'")) worker = worker.replace(startupProbeAnchor, startupProbe + startupProbeAnchor);
 await write('src/sayfa/sahne_isci.ts', worker);
 
+let giysiSource = await read('src/giysi/ek.ts');
+if (!giysiSource.includes("export function giysiHatlar(g: Gpu, TEMEL: string, sec: Pick<Secenek, 'kumas' | 'yel' | 'alet'> = {}) {")) throw new Error('Giysi shader registry anchor not found; upstream source changed.');
+if (!giysiSource.includes('const cinconGiysiProbe')) giysiSource = giysiSource.replace("export function giysiHatlar(g: Gpu, TEMEL: string, sec: Pick<Secenek, 'kumas' | 'yel' | 'alet'> = {}) {", "const cinconGiysiProbe = <T>(name: string, task: Promise<T>): Promise<T> => {\n  const start = performance.now();\n  performance.mark('cincon:giysi:' + name + ':start');\n  void task.then(() => {\n    performance.mark('cincon:giysi:' + name + ':ready');\n    console.info('[CINCON_GIYSI_STAGE]', name, Math.round(performance.now() - start));\n  }, (error) => {\n    performance.mark('cincon:giysi:' + name + ':failed');\n    console.error('[CINCON_GIYSI_STAGE_FAILED]', name, String(error));\n  });\n  return task;\n};\nexport function giysiHatlar(g: Gpu, TEMEL: string, sec: Pick<Secenek, 'kumas' | 'yel' | 'alet'> = {}) {");
+const orguAnchor = "const K = sec.kumas ?? TISORT, orgu = orguHat(g);";
+if (!giysiSource.includes(orguAnchor)) throw new Error('Giysi weave pipeline anchor not found.');
+if (!giysiSource.includes("cinconGiysiProbe('orgu-module'")) giysiSource = giysiSource.replace(orguAnchor, orguAnchor + "\n  void cinconGiysiProbe('orgu-module', orgu);");
+const anchor = "const [ho, hs, hc] = HAV.split";
+if (!giysiSource.includes(anchor)) throw new Error('Giysi pipeline probe anchor missing: ' + anchor);
+if (!giysiSource.includes("cinconGiysiProbe('pipeline-s1'")) giysiSource = giysiSource.replace(anchor, "  void cinconGiysiProbe('pipeline-s1', s1);\n  const [ho, hs, hc] = HAV.split");
+const anchor = "  /** 1 mm geriye yazılır";
+if (!giysiSource.includes(anchor)) throw new Error('Giysi pipeline probe anchor missing: ' + anchor);
+if (!giysiSource.includes("cinconGiysiProbe('pipeline-s2'")) giysiSource = giysiSource.replace(anchor, "  void cinconGiysiProbe('pipeline-s2', s2);\n  /** 1 mm geriye yazılır");
+const anchor = "  const s3 = Cizim.kur";
+if (!giysiSource.includes(anchor)) throw new Error('Giysi pipeline probe anchor missing: ' + anchor);
+if (!giysiSource.includes("cinconGiysiProbe('pipeline-s5'")) giysiSource = giysiSource.replace(anchor, "  void cinconGiysiProbe('pipeline-s5', s5);\n  const s3 = Cizim.kur");
+const anchor = "  const [ko, kc, kh, kz, esB, esY] = KUMASW.split";
+if (!giysiSource.includes(anchor)) throw new Error('Giysi pipeline probe anchor missing: ' + anchor);
+if (!giysiSource.includes("cinconGiysiProbe('pipeline-s3'")) giysiSource = giysiSource.replace(anchor, "  void cinconGiysiProbe('pipeline-s3', s3);\n  const [ko, kc, kh, kz, esB, esY] = KUMASW.split");
+const anchor = "  const hepsi = Promise.all([s1, s2, s3, s4, s5])";
+if (!giysiSource.includes(anchor)) throw new Error('Giysi pipeline probe anchor missing: ' + anchor);
+if (!giysiSource.includes("cinconGiysiProbe('pipeline-s4'")) giysiSource = giysiSource.replace(anchor, "  void cinconGiysiProbe('pipeline-s4', s4);\n  const hepsi = Promise.all([s1, s2, s3, s4, s5])");
+const allAnchor = "  const hepsi = Promise.all([s1, s2, s3, s4, s5]) /* aynı anda derlenir */; hepsi.catch(() => {}); return { sbt, yo, GK, hed, ko, kz, orgu, hepsi };";
+if (!giysiSource.includes(allAnchor)) throw new Error('Giysi all-pipelines anchor missing.');
+if (!giysiSource.includes("cinconGiysiProbe('pipeline-all'")) giysiSource = giysiSource.replace(allAnchor, "  const hepsi = Promise.all([s1, s2, s3, s4, s5]) /* aynı anda derlenir */; hepsi.catch(() => {}); return { sbt, yo, GK, hed, ko, kz, orgu, hepsi };\n  void cinconGiysiProbe('pipeline-all', hepsi);");
+const orguWait = "sn('tampon'); const { sbt, yo, GK, hed, ko, kz, orgu, hepsi } = sec.hatlar ?? giysiHatlar(g, TEMEL, sec); await orguKur(g, K, b, orgu); sn('orgu');";
+if (!giysiSource.includes(orguWait)) throw new Error('Giysi organza await anchor missing.');
+giysiSource = giysiSource.replace(orguWait, "sn('tampon'); const { sbt, yo, GK, hed, ko, kz, orgu, hepsi } = sec.hatlar ?? giysiHatlar(g, TEMEL, sec); void cinconGiysiProbe('pipeline-bundle', hepsi); const __cinconOrguStart = performance.now(); await orguKur(g, K, b, orgu); performance.mark('cincon:giysi:orgu-ready'); console.info('[CINCON_GIYSI_STAGE]', 'orgu-ready', Math.round(performance.now() - __cinconOrguStart)); sn('orgu');");
+const hepsiWait = "const [[hY, hV, hG, hS, hC, cG], [hSec, hSon, cH], cT, [cD, hH, hB, hZ], cZ] = await hepsi; sn('boru');";
+if (!giysiSource.includes(hepsiWait)) throw new Error('Giysi pipeline await anchor missing.');
+giysiSource = giysiSource.replace(hepsiWait, "const __cinconPipelinesStart = performance.now(); const [[hY, hV, hG, hS, hC, cG], [hSec, hSon, cH], cT, [cD, hH, hB, hZ], cZ] = await hepsi; performance.mark('cincon:giysi:pipelines-ready'); console.info('[CINCON_GIYSI_STAGE]', 'pipelines-ready', Math.round(performance.now() - __cinconPipelinesStart)); sn('boru');");
+await write('src/giysi/ek.ts', giysiSource);
+
 let html = await read('index.html');
 html = html.replace('<html lang="en">', '<html lang="tr">');
 html = html.replace('<title>Nobody</title>', '<title>Cinconlu Döv</title>');
