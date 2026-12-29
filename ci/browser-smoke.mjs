@@ -53,6 +53,10 @@ try {
   if (armsInfo.debug?.fitInsideViewport !== true) {
     throw new Error('The first-person arms do not fit the viewport: ' + JSON.stringify(armsInfo.debug));
   }
+  const armsMaterials = armsInfo.debug?.meshes?.flatMap((mesh) => mesh.materialMaps ?? []) ?? [];
+  if (!armsMaterials.length || armsMaterials.some((material) => !material.baseColor || !material.normal || !material.roughness)) {
+    throw new Error('First-person arms PBR maps are incomplete; expected base color, normal and roughness maps: ' + JSON.stringify(armsMaterials));
+  }
   const armsCanvas = page.locator('#cincon-arms-canvas');
   if (await armsCanvas.count() !== 1) throw new Error('The first-person arms canvas was not mounted.');
   await page.evaluate(() => window.__cinconArms?.showTest?.(true));
