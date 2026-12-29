@@ -72,11 +72,12 @@ function mount(api: NobodyApi): void {
 
   const buttons = root.querySelector('#cg-buttons') as HTMLDivElement;
   const status = root.querySelector('#cg-status') as HTMLDivElement;
-  type HandsController = { hit: (move: HitId, side: Side) => void; visible: (show: boolean) => void; dispose: () => void };
+  type HandsController = { hit: (move: HitId, side: Side, onImpact?: () => void) => void; visible: (show: boolean) => void; dispose: () => void };
   let hands: HandsController | null = null;
   let handsLoading = false;
   const armsDebug = new URLSearchParams(location.search).get('armsDebug') === '1';
-  let pendingHit: { move: HitId; side: Side } | null = null;
+  let pendingHit: { move: HitId; side: Side; onImpact: () => void } | null = null;
+  let handsFailed = false;
   const countEl = root.querySelector('#cg-count') as HTMLSpanElement;
   const hitFx = root.querySelector('#cg-hitfx') as HTMLDivElement;
 
@@ -92,9 +93,17 @@ function mount(api: NobodyApi): void {
       hands = controller;
       if (armsDebug && window.__cinconArms) window.__cinconArms.hitTest = (move, side) => controller.hit(move, side);
       controller.visible(api.durum.evre === 'isik');
-      if (pendingHit) { controller.hit(pendingHit.move, pendingHit.side); pendingHit = null; }
+      if (pendingHit) {
+        const queued = pendingHit;
+        pendingHit = null;
+        controller.hit(queued.move, queued.side, queued.onImpact);
+      }
       if (ready) { status.textContent = 'OYUN HAZIR · 3D ELLER HAZIR'; status.className = 'ready'; }
     } catch (error) {
+      handsFailed = true;
+      const queued = pendingHit;
+      pendingHit = null;
+      queued?.onImpact();
       const detail = error instanceof Error ? error.message : String(error);
       status.textContent = '3D el modeli yüklenemedi; vuruşlar çalışıyor.';
       status.title = detail;
@@ -108,8 +117,28 @@ function mount(api: NobodyApi): void {
     const side = hit.side === 'alternate' ? nextSide : hit.side;
     if (hit.side === 'alternate') nextSide = nextSide === 'L' ? 'R' : 'L';
     try {
-      if (hands) hands.hit(hit.id, side); else pendingHit = { move: hit.id, side };
-      await api.cagri('cinconDarbe', hit.region, side, hit.force);
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
+        let fallbackTimer = 0;
+        const sendFaceHit = (): void => {
+          if (settled) return;
+          settled = true;
+          if (fallbackTimer) window.clearTimeout(fallbackTimer);
+          void api.cagri('cinconDarbe', hit.region, side, hit.force).then(() => resolve(), reject);
+        };
+        if (hands) {
+          hands.hit(hit.id, side, sendFaceHit);
+        } else if (handsLoading && !handsFailed) {
+          pendingHit = { move: hit.id, side, onImpact: sendFaceHit };
+          // If the texture/model request stalls, keep gameplay responsive instead of hanging the hit.
+          fallbackTimer = window.setTimeout(() => {
+            if (pendingHit?.onImpact === sendFaceHit) pendingHit = null;
+            sendFaceHit();
+          }, 2200);
+        } else {
+          sendFaceHit();
+        }
+      });
       count += 1;
       countEl.textContent = String(count);
       hitFx.textContent = hit.icon;
