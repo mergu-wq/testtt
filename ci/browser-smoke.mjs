@@ -39,30 +39,26 @@ try {
     worker.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warning') diagnostics.push('worker ' + message.type() + ': ' + message.text()); });
     worker.on('close', () => diagnostics.push('worker closed: ' + worker.url()));
   });
-  await page.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto('http://127.0.0.1:4173/?armsDebug=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#cg-panel', { timeout: 30000 });
   const buttonCount = await page.locator('#cg-buttons button').count();
   if (buttonCount !== 6) throw new Error('Expected six action buttons; found ' + buttonCount + '.');
+  await page.waitForFunction(() => window.__cinconArms?.state === 'ready' || window.__cinconArms?.state === 'failed', null, { timeout: 150000 });
+  const armsInfo = await page.evaluate(() => window.__cinconArms || null);
+  if (!armsInfo || armsInfo.state !== 'ready') throw new Error('First-person arms model failed to load: ' + JSON.stringify(armsInfo));
+  const armsCanvas = page.locator('#cincon-arms-canvas');
+  if (await armsCanvas.count() !== 1) throw new Error('The first-person arms canvas was not mounted.');
+  await page.evaluate(() => { const canvas = document.querySelector('#cincon-arms-canvas'); if (canvas) canvas.style.opacity = '1'; });
   await page.waitForFunction(() => Boolean(window.nobody?.durum), null, { timeout: 30000 });
-
   const gpu = await page.evaluate(() => Boolean(navigator.gpu));
   try {
     await page.waitForFunction(() => window.nobody?.durum.evre === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(window.nobody?.durum.evre ?? ''), null, { timeout: 150000 });
   } catch {}
   const phase = await page.evaluate(() => window.nobody.durum.evre);
-  let armsInfo = await page.evaluate(() => window.__cinconArms || null);
-  if (phase === 'isik') {
-    await page.waitForFunction(() => window.__cinconArms?.state === 'ready' || window.__cinconArms?.state === 'failed', null, { timeout: 150000 });
-    armsInfo = await page.evaluate(() => window.__cinconArms || null);
-    if (!armsInfo || armsInfo.state !== 'ready') throw new Error('First-person arms model failed to load: ' + JSON.stringify(armsInfo));
-    const armsCanvas = page.locator('#cincon-arms-canvas');
-    if (await armsCanvas.count() !== 1) throw new Error('The first-person arms canvas was not mounted.');
-    await page.evaluate(() => { const canvas = document.querySelector('#cincon-arms-canvas'); if (canvas) canvas.style.opacity = '1'; });
-  }
 
   if (!gpu || phase !== 'isik') {
     await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: true });
-    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=NOT_REQUESTED_BECAUSE_FACE_NOT_READY\\nWEBGPU=' + (gpu ? 'AVAILABLE_BUT_CHARACTER_NOT_READY' : 'UNAVAILABLE_IN_CI_CHROMIUM') + '\\nPHASE=' + phase + '\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\\n';
+    report = 'UI_SMOKE=PASS\\nBUTTONS=' + buttonCount + '\\nARMS_MODEL=READY\\nARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}) + '\\nWEBGPU=' + (gpu ? 'AVAILABLE_BUT_CHARACTER_NOT_READY' : 'UNAVAILABLE_IN_CI_CHROMIUM') + '\\nPHASE=' + phase + '\\nPAGE_ERRORS=' + JSON.stringify(pageErrors) + '\\nDIAGNOSTICS=' + JSON.stringify(diagnostics.slice(-80)) + '\\n';
   } else {
     for (let i = 0; i < buttonCount; i++) {
       await page.locator('#cg-buttons button').nth(i).click();
