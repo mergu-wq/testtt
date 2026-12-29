@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; guardMode?: string; guardLeftNdc?: number[]; guardRightNdc?: number[]; guardFistCurl?: number; guardReachFallback?: boolean; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; guardMode?: string; guardLeftNdc?: number[]; guardRightNdc?: number[]; guardLeftTargetNdc?: number[]; guardRightTargetNdc?: number[]; guardLeftTipNdc?: number[]; guardRightTipNdc?: number[]; guardLeftControlNdc?: number[]; guardRightControlNdc?: number[]; guardLeftWristBaseNdc?: number[]; guardRightWristBaseNdc?: number[]; guardFistCurl?: number; guardReachFallback?: boolean; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
   }
 }
 
@@ -524,9 +524,24 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (window.__cinconArms) {
         const left = bones.handL.getWorldPosition(new THREE.Vector3()).project(camera);
         const right = bones.handR.getWorldPosition(new THREE.Vector3()).project(camera);
+        const leftTip = boxerGuard[0].tip.getWorldPosition(new THREE.Vector3()).project(camera);
+        const rightTip = boxerGuard[1].tip.getWorldPosition(new THREE.Vector3()).project(camera);
+        const leftControl = boxerGuard[0].handControl.getWorldPosition(new THREE.Vector3()).project(camera);
+        const rightControl = boxerGuard[1].handControl.getWorldPosition(new THREE.Vector3()).project(camera);
+        const leftBase = boxerGuard[0].hand.getWorldPosition(new THREE.Vector3()).project(camera);
+        const rightBase = boxerGuard[1].hand.getWorldPosition(new THREE.Vector3()).project(camera);
+        const pack = (point: THREE.Vector3): number[] => [point.x, point.y, point.z].map((v) => +v.toFixed(3));
         window.__cinconArms.guardMode = 'boxer';
-        window.__cinconArms.guardLeftNdc = [left.x, left.y, left.z].map((v) => +v.toFixed(3));
-        window.__cinconArms.guardRightNdc = [right.x, right.y, right.z].map((v) => +v.toFixed(3));
+        window.__cinconArms.guardLeftNdc = pack(left);
+        window.__cinconArms.guardRightNdc = pack(right);
+        window.__cinconArms.guardLeftTargetNdc = [boxerGuard[0].ndcX, boxerGuard[0].ndcY];
+        window.__cinconArms.guardRightTargetNdc = [boxerGuard[1].ndcX, boxerGuard[1].ndcY];
+        window.__cinconArms.guardLeftTipNdc = pack(leftTip);
+        window.__cinconArms.guardRightTipNdc = pack(rightTip);
+        window.__cinconArms.guardLeftControlNdc = pack(leftControl);
+        window.__cinconArms.guardRightControlNdc = pack(rightControl);
+        window.__cinconArms.guardLeftWristBaseNdc = pack(leftBase);
+        window.__cinconArms.guardRightWristBaseNdc = pack(rightBase);
         window.__cinconArms.guardFistCurl = guardFistCurl;
         window.__cinconArms.guardReachFallback = boxerGuard.some((guard) => guard.fallback);
       }
