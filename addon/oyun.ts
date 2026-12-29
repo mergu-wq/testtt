@@ -63,7 +63,7 @@ function mount(api: NobodyApi): void {
   // Keep the hidden hit counter for the automated browser test; do not show score/combo HUD.
   root.innerHTML =
     '<div id="cg-stats" hidden aria-hidden="true"><span id="cg-count">0</span></div>' +
-    '<div id="cg-panel"><div id="cg-buttons"></div><div id="cg-status">Nobody yüzü hazırlanıyor…</div></div>' +
+    '<div id="cg-panel"><div id="cg-buttons"></div><div id="cg-status">Cincon hazırlanıyor…</div></div>' +
     '<div id="cg-hitfx"></div>';
   document.body.append(root);
 
