@@ -305,17 +305,22 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const render = (): void => {
       if (disposed) return;
       const now = performance.now();
-      const dt = Math.min(0.05, (now - lastFrame) / 1000);
-      lastFrame = now;
-      mixer.update(dt);
-      if (running) {
-        running.time += dt * running.speed;
-        const clip = decodeClip(running.name);
-        if (running.time > clip.duration) running = null;
+      // The face uses WebGPU. Do not spend a second GPU pass while this overlay is hidden.
+      if (canvas.style.opacity !== '0') {
+        const dt = Math.min(0.05, (now - lastFrame) / 1000);
+        lastFrame = now;
+        mixer.update(dt);
+        if (running) {
+          running.time += dt * running.speed;
+          const clip = decodeClip(running.name);
+          if (running.time > clip.duration) running = null;
+        }
+        if (running) applyMocap(running.name, running.time);
+        model.updateMatrixWorld(true);
+        renderer!.render(scene, camera);
+      } else {
+        lastFrame = now;
       }
-      if (running) applyMocap(running.name, running.time);
-      model.updateMatrixWorld(true);
-      renderer!.render(scene, camera);
       requestAnimationFrame(render);
     };
 
