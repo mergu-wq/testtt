@@ -17,7 +17,7 @@ declare global {
   }
 }
 
-const ASSET_ROOT = 'https://raw.githubusercontent.com/Ayush-Mohanty/FPS-Arms-3D/main/Models/fps_ak-74m_animations/';
+const ASSET_ROOT = new URL('/cincon-arms/', window.location.href).href;
 const JOINT_STRIDE = 49; // 12 quaternions + one hip lift, Int16 packed.
 type ClipName = keyof typeof MOCAP;
 type Clip = { n: number; data: Float32Array; duration: number };
