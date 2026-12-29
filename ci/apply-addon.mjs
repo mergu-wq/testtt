@@ -47,17 +47,20 @@ const sozSvgStart = html.indexOf('<svg', sozStart);
 const sozSvgEnd = html.indexOf('</svg>', sozSvgStart);
 if (sozStart < 0 || sozSvgStart < 0 || sozSvgEnd < 0) throw new Error('Nobody loading wordmark anchor not found.');
 html = html.slice(0, sozSvgStart) + '<span class="cincon-wordmark">CINCON</span>' + html.slice(sozSvgEnd + 6);
-const cssWordmarkAnchor = '#soz.ad svg { display: block;';
-const cssWordmarkRule = '#soz.ad .cincon-wordmark { display:block; margin:0 auto .18em; color:currentColor; font:900 1.45rem/1 system-ui,sans-serif; letter-spacing:.24em; text-indent:.24em; white-space:nowrap; }\n';
-if (!html.includes('.cincon-wordmark')) {
-  const cssAt = html.indexOf(cssWordmarkAnchor);
-  if (cssAt < 0) throw new Error('Loading wordmark CSS anchor not found.');
-  const cssEnd = html.indexOf('}', cssAt) + 1;
-  html = html.slice(0, cssEnd) + '\n' + cssWordmarkRule + html.slice(cssEnd);
-}
 html = html.replace('He is drawn with JavaScript, and it is turned off here.', 'Cincon needs JavaScript to start. Turn it on and reload the page.');
 html = html.replace('He could not start. Something here blocks the page’s script, or the browser is too old.', 'Cincon could not start. Something here blocks the page’s script, or the browser is too old.');
 await write('index.html', html);
+
+let wordmarkCss = await read('src/sayfa/arayuz.css');
+const cssWordmarkAnchor = '#soz.ad svg { display: block;';
+if (!wordmarkCss.includes('.cincon-wordmark')) {
+  const cssAt = wordmarkCss.indexOf(cssWordmarkAnchor);
+  if (cssAt < 0) throw new Error('Loading wordmark CSS anchor not found.');
+  const cssEnd = wordmarkCss.indexOf('}', cssAt) + 1;
+  const cssWordmarkRule = '#soz.ad .cincon-wordmark { display:block; margin:0 auto .18em; color:currentColor; font:900 1.45rem/1 system-ui,sans-serif; letter-spacing:.24em; text-indent:.24em; white-space:nowrap; }';
+  wordmarkCss = wordmarkCss.slice(0, cssEnd) + '\n' + cssWordmarkRule + '\n' + wordmarkCss.slice(cssEnd);
+}
+await write('src/sayfa/arayuz.css', wordmarkCss);
 
 
 let fabric = await read('src/giysi/kalip.ts');
