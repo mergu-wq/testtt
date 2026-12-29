@@ -41,6 +41,7 @@ try {
     diagnostics.push('worker started: ' + worker.url());
     worker.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warning') diagnostics.push('worker ' + message.type() + ': ' + message.text()); });
     worker.on('close', () => diagnostics.push('worker closed: ' + worker.url()));
+    worker.on('pageerror', (error) => pageErrors.push('worker ' + worker.url() + ': ' + String(error)));
   });
   await page.goto('http://127.0.0.1:4173/?armsDebug=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#cg-panel', { polling: 100, timeout: 30000 });
@@ -78,6 +79,11 @@ try {
       const poseState = await page.evaluate(() => ({
         lastMove: window.__cinconArms?.lastMove,
         activeClip: window.__cinconArms?.activeClip,
+        animationState: window.__cinconArms?.animationState,
+        clipCompleted: window.__cinconArms?.clipCompleted,
+        recoveryComplete: window.__cinconArms?.recoveryComplete,
+        recoveryProgress: window.__cinconArms?.recoveryProgress,
+        restPoseError: window.__cinconArms?.restPoseError,
         animationFrames: window.__cinconArms?.animationFrames,
         poseDelta: window.__cinconArms?.poseDelta,
         renderFrames: window.__cinconArms?.renderFrames,
@@ -115,6 +121,40 @@ try {
       const canvasState = await page.evaluate(() => ({ opacity: document.querySelector('#cincon-arms-canvas')?.style.opacity ?? 'missing', rendering: window.__cinconArms?.rendering, renderFrames: window.__cinconArms?.renderFrames, visibility: document.visibilityState }));
       throw new Error('Impact contact assertion failed for ' + expected + ': ' + JSON.stringify({ state, canvasState, pageErrors, diagnostics: diagnostics.slice(-30) }) + '; ' + String(error));
     }
+    try {
+      await page.waitForFunction((value) => {
+        const state = window.__cinconArms;
+        return state?.lastMove === value && state.animationState === 'idle' && state.clipCompleted === true && state.recoveryComplete === true && (state.recoveryProgress ?? 0) >= 1;
+      }, expected, { polling: 100, timeout: 7000 });
+    } catch (error) {
+      const lifecycle = await page.evaluate(() => ({
+        lastMove: window.__cinconArms?.lastMove,
+        clip: window.__cinconArms?.activeClip,
+        state: window.__cinconArms?.animationState,
+        frames: window.__cinconArms?.animationFrames,
+        progress: window.__cinconArms?.animationProgress,
+        clipCompleted: window.__cinconArms?.clipCompleted,
+        recoveryComplete: window.__cinconArms?.recoveryComplete,
+        recoveryProgress: window.__cinconArms?.recoveryProgress,
+        restPoseError: window.__cinconArms?.restPoseError,
+        renderFrames: window.__cinconArms?.renderFrames,
+        fallbackFrameCount: window.__cinconArms?.fallbackFrameCount,
+        scheduler: window.__cinconArms?.lastFrameScheduler
+      }));
+      throw new Error('Full strike/recovery lifecycle did not complete for ' + expected + ': ' + JSON.stringify(lifecycle) + '; ' + String(error));
+    }
+    const lifecycle = await page.evaluate(() => ({
+      state: window.__cinconArms?.animationState ?? 'unknown',
+      frames: window.__cinconArms?.animationFrames ?? 0,
+      progress: window.__cinconArms?.animationProgress ?? 0,
+      clipCompleted: window.__cinconArms?.clipCompleted ?? false,
+      recoveryComplete: window.__cinconArms?.recoveryComplete ?? false,
+      recoveryProgress: window.__cinconArms?.recoveryProgress ?? 0,
+      restPoseError: window.__cinconArms?.restPoseError ?? Infinity
+    }));
+    if (lifecycle.frames < 12 || lifecycle.progress < 0.999 || !lifecycle.clipCompleted || !lifecycle.recoveryComplete || lifecycle.recoveryProgress < 1 || lifecycle.restPoseError > 0.0001) {
+      throw new Error('Strike/recovery quality gate failed for ' + expected + ': ' + JSON.stringify(lifecycle));
+    }
     animationReports.push(await page.evaluate(() => ({
       clip: window.__cinconArms?.activeClip ?? 'unknown',
       frames: window.__cinconArms?.animationFrames ?? 0,
@@ -124,6 +164,11 @@ try {
       impactExpected: window.__cinconArms?.impactExpected ?? null,
       impactActual: window.__cinconArms?.impactActual ?? null,
       impactError: window.__cinconArms?.impactError ?? null,
+      animationState: window.__cinconArms?.animationState ?? 'unknown',
+      clipCompleted: window.__cinconArms?.clipCompleted ?? false,
+      recoveryComplete: window.__cinconArms?.recoveryComplete ?? false,
+      recoveryProgress: window.__cinconArms?.recoveryProgress ?? 0,
+      restPoseError: window.__cinconArms?.restPoseError ?? null,
       fallbackFrameCount: window.__cinconArms?.fallbackFrameCount ?? 0,
       lastFrameScheduler: window.__cinconArms?.lastFrameScheduler ?? 'unknown'
     })));
@@ -133,15 +178,6 @@ try {
   const gpu = await page.evaluate(() => Boolean(navigator.gpu));
   let phase = await page.evaluate(() => window.nobody?.durum?.evre ?? 'unknown');
   const gpuError = await page.evaluate(() => document.documentElement.dataset.cinconGpuError ?? null);
-  const workerProgress = await Promise.all(workerContexts.map(async (worker, index) => {
-    try {
-      const marks = await worker.evaluate(() => performance.getEntriesByType('mark').map((entry) => entry.name).filter((name) => name.startsWith('an ')));
-      return { index, url: worker.url(), marks };
-    } catch (error) {
-      return { index, url: worker.url(), error: String(error) };
-    }
-  }));
-
   // Keep the hand-only test independent, but give the full Nobody face pipeline
   // a bounded opportunity to reach its interactive phase before reporting integration.
   if (gpu && phase !== 'isik') {
@@ -149,10 +185,28 @@ try {
       await page.waitForFunction(() => {
         const value = window.nobody?.durum?.evre ?? '';
         return value === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(value);
-      }, null, { polling: 100, timeout: 90000 });
+      }, null, { polling: 100, timeout: 125000 });
     } catch {}
     phase = await page.evaluate(() => window.nobody?.durum?.evre ?? 'unknown');
   }
+  const workerProgress = await Promise.all(workerContexts.map(async (worker, index) => {
+    try {
+      const state = await worker.evaluate(() => ({
+        marks: performance.getEntriesByType('mark').map((entry) => entry.name).filter((name) => name.startsWith('an ')),
+        now: Math.round(performance.now()),
+        errors: performance.getEntriesByType('measure').map((entry) => entry.name)
+      }));
+      return { index, url: worker.url(), ...state };
+    } catch (error) {
+      return { index, url: worker.url(), error: String(error) };
+    }
+  }));
+  const faceState = await page.evaluate(() => ({
+    phase: window.nobody?.durum?.evre ?? 'unknown',
+    timings: window.nobody?.durum?.sure ?? {},
+    loaded: window.nobody?.durum?.yuklenen ?? {},
+    gpuError: document.documentElement.dataset.cinconGpuError ?? null
+  }));
 
   let integrationResult = 'SKIPPED: face did not reach the interactive phase';
   if (phase === 'isik') {
@@ -218,6 +272,7 @@ try {
     'ANIMATION_POSES=' + JSON.stringify(animationReports),
     'WEBGPU=' + (gpu ? 'AVAILABLE' : 'UNAVAILABLE'),
     'PHASE=' + phase,
+    'FACE_STAGE_TIMES=' + JSON.stringify(faceState),
     'GPU_ERROR=' + JSON.stringify(gpuError),
     'WORKER_PROGRESS=' + JSON.stringify(workerProgress),
     'FACE_INTEGRATION=' + integrationResult,
