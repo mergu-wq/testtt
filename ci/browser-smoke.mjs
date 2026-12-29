@@ -87,7 +87,8 @@ try {
         impactActual: window.__cinconArms?.impactActual,
         impactError: window.__cinconArms?.impactError
       }));
-      throw new Error('Impact contact assertion failed for ' + expected + ': ' + JSON.stringify(state) + '; ' + String(error));
+      const canvasState = await page.evaluate(() => ({ opacity: document.querySelector('#cincon-arms-canvas')?.style.opacity ?? 'missing', rendering: window.__cinconArms?.rendering, renderFrames: window.__cinconArms?.renderFrames, visibility: document.visibilityState }));
+      throw new Error('Impact contact assertion failed for ' + expected + ': ' + JSON.stringify({ state, canvasState, pageErrors, diagnostics: diagnostics.slice(-30) }) + '; ' + String(error));
     }
     animationReports.push(await page.evaluate(() => ({
       clip: window.__cinconArms?.activeClip ?? 'unknown',
