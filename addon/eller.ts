@@ -203,12 +203,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
     let running: RunningMove | null = null;
     let lastMove = '';
-    let openAmount = 0;
     let disposed = false;
     let lastFrame = performance.now();
-    const identity = new THREE.Quaternion();
     const tmp = new THREE.Quaternion();
-    const inv = new THREE.Quaternion();
     const deltaL = new THREE.Quaternion();
     const deltaR = new THREE.Quaternion();
     const deltaElL = new THREE.Quaternion();
@@ -258,7 +255,6 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const config = clipFor(move, side);
       running = { ...config, time: 0, side };
       lastMove = move + ':' + side;
-      openAmount = config.openPalm ? 1 : 0;
       if (window.__cinconArms) window.__cinconArms.lastMove = lastMove;
     };
     const render = (): void => {
