@@ -69,9 +69,21 @@ const kolInsert =
   "    if (!Array.isArray(olaylar)) throw new Error('Nobody hit queue is unavailable.');\n" +
   "    olaylar.push({ tur: 'saplak', bolge, yan, kuvvet: Math.max(0.1, Math.min(1, kuvvet)) });\n" +
   "    return true;\n" +
-  "  },";
+  "  },\n" +
+  /** Read the actual Huy output and saplak event log for integration diagnostics. */\n" +
+  "  cinconTepki(s) {\n" +
+  "    const q = s.hal?.c?.huy;\n" +
+  "    const dav = s as unknown as { davranis?: { c?: { huy?: { tutanak?: { t: number; ad: string }[] } } } };\n" +
+  "    const huy = dav.davranis?.c?.huy;\n" +
+  "    return { stress: q?.S ?? 0, head: s.hal?.bas ?? null, jaw: q?.cene ?? 0, blink: q?.kapak ?? [], muscles: Array.from(q?.kas ?? []), reactionCount: huy?.tutanak?.length ?? 0, lastReaction: huy?.tutanak?.at(-1) ?? null };\n" +
+  },";
 if (!worker.includes(kolAnchor)) throw new Error('KOL action registry anchor not found; upstream source changed.');
 if (!worker.includes('cinconDarbe(s,')) worker = worker.replace(kolAnchor, kolAnchor + kolInsert);
+
+const startupProbeAnchor = "const gozle = <T>(p: Promise<T>): Promise<T> => Promise.race([p, gozHatP.then(() => p)]);";
+const startupProbe = "const cinconStartupProbe = (name: string, task: Promise<unknown>): void => {\n  const start = performance.now();\n  performance.mark(`cincon:startup:${name}:start`);\n  void task.then(() => {\n    performance.mark(`cincon:startup:${name}:ready`);\n    console.info('[CINCON_STARTUP_STAGE]', name, Math.round(performance.now() - start));\n  }, (error) => {\n    performance.mark(`cincon:startup:${name}:failed`);\n    console.error('[CINCON_STARTUP_STAGE_FAILED]', name, String(error));\n  });\n};\ncinconStartupProbe('initial-head', kafaP);\ncinconStartupProbe('initial-pipelines', ilkP);\ncinconStartupProbe('clothing', giysiP);\ncinconStartupProbe('face-maps', haritaP);\ncinconStartupProbe('hair', kilTakP);\ncinconStartupProbe('skin', deriP);\ncinconStartupProbe('eyes', gozEkP);\ncinconStartupProbe('tree', agacP);\ncinconStartupProbe('face-parts', Promise.all([kilTakP, deriP, gozEkP, agacP]));\ncinconStartupProbe('skin-pipelines', hazirMi);\ncinconStartupProbe('mouth', agizTak);\ncinconStartupProbe('soft-tissue', alanlar);\ncinconStartupProbe('age-hair', kilYas);\ncinconStartupProbe('age', yasP);\ncinconStartupProbe('tools', aletP);\ncinconStartupProbe('eyelid-mesh', yamaP);\ncinconStartupProbe('eye-pipelines', gozHatP);\ncinconStartupProbe('all-startup', hepsi);\n";
+if (!worker.includes(startupProbeAnchor)) throw new Error('Startup probe anchor not found; upstream source changed.');
+if (!worker.includes("cinconStartupProbe('all-startup'")) worker = worker.replace(startupProbeAnchor, startupProbe + startupProbeAnchor);
 await write('src/sayfa/sahne_isci.ts', worker);
 
 let html = await read('index.html');
