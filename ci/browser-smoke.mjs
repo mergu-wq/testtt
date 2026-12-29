@@ -69,12 +69,12 @@ try {
     await page.waitForFunction(() => {
       const state = window.__cinconArms;
       return (state?.animationFrames ?? 0) >= 2 && (state?.poseDelta ?? 0) > 0.0001;
-    }, null, { timeout: 8000 });
+    }, null, { polling: 100, timeout: 8000 });
     try {
       await page.waitForFunction(() => {
         const state = window.__cinconArms;
         return Boolean(state?.impactFired) && Math.abs(state?.impactError ?? 99) <= 0.08;
-      }, null, { timeout: 5000 });
+      }, null, { polling: 100, timeout: 5000 });
     } catch (error) {
       const state = await page.evaluate(() => ({
         lastMove: window.__cinconArms?.lastMove,
@@ -85,7 +85,9 @@ try {
         impactFired: window.__cinconArms?.impactFired,
         impactExpected: window.__cinconArms?.impactExpected,
         impactActual: window.__cinconArms?.impactActual,
-        impactError: window.__cinconArms?.impactError
+        impactError: window.__cinconArms?.impactError,
+        renderStallRecoveries: window.__cinconArms?.renderStallRecoveries,
+        lastRenderAt: window.__cinconArms?.lastRenderAt
       }));
       const canvasState = await page.evaluate(() => ({ opacity: document.querySelector('#cincon-arms-canvas')?.style.opacity ?? 'missing', rendering: window.__cinconArms?.rendering, renderFrames: window.__cinconArms?.renderFrames, visibility: document.visibilityState }));
       throw new Error('Impact contact assertion failed for ' + expected + ': ' + JSON.stringify({ state, canvasState, pageErrors, diagnostics: diagnostics.slice(-30) }) + '; ' + String(error));
