@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; hitTest?: (move: CinconMove, side: CinconHandSide) => void };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; hitTest?: (move: CinconMove, side: CinconHandSide) => void };
   }
 }
 
@@ -357,6 +357,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
     let frameHandle = 0;
     let loopActive = false;
+    let renderedFrames = 0;
     const render = (): void => {
       if (disposed) { loopActive = false; frameHandle = 0; return; }
       if (canvas.style.opacity === '0') { loopActive = false; frameHandle = 0; return; }
@@ -376,6 +377,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       else updateRecovery(dt);
       model.updateMatrixWorld(true);
       renderer!.render(scene, camera);
+      renderedFrames++;
+      if (window.__cinconArms) window.__cinconArms.renderFrames = renderedFrames;
       frameHandle = requestAnimationFrame(render);
     };
     const setVisible = (show: boolean): void => {
@@ -384,8 +387,10 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         if (frameHandle) cancelAnimationFrame(frameHandle);
         frameHandle = 0;
         loopActive = false;
+        if (window.__cinconArms) window.__cinconArms.rendering = false;
       } else if (!loopActive && !disposed) {
         loopActive = true;
+        if (window.__cinconArms) window.__cinconArms.rendering = true;
         lastFrame = performance.now();
         frameHandle = requestAnimationFrame(render);
       }
