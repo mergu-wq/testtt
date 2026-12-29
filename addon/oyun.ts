@@ -1,3 +1,5 @@
+import { cinconEllerKur } from './eller.ts';
+
 export {};
 
 type Side = 'L' | 'R';
@@ -86,8 +88,7 @@ function mount(api: NobodyApi): void {
     if (handsLoading || hands) return;
     handsLoading = true;
     try {
-      const module = await import('./eller.ts');
-      const controller = await module.cinconEllerKur(root);
+      const controller = await cinconEllerKur(root);
       hands = controller;
       controller.visible(api.durum.evre === 'isik');
       if (pendingHit) { controller.hit(pendingHit.move, pendingHit.side); pendingHit = null; }
