@@ -164,37 +164,64 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const mesh = object as THREE.Mesh;
       if (mesh.isMesh && mesh.visible) armsBounds.expandByObject(mesh);
     });
-    const armsCenter = armsBounds.isEmpty() ? new THREE.Vector3(0, 0, 0) : armsBounds.getCenter(new THREE.Vector3());
+    if (armsBounds.isEmpty()) throw new Error('FPS arms mesh has empty bounds.');
+
+    const armsCenter = armsBounds.getCenter(new THREE.Vector3());
+    const armsSize = armsBounds.getSize(new THREE.Vector3());
     const anchor = model.getObjectByName('Camera');
     const camera = new THREE.PerspectiveCamera(58, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.01, 25);
-    if (anchor) {
-      const position = anchor.getWorldPosition(new THREE.Vector3());
-      camera.position.copy(position);
-      // The exported Sketchfab helper camera retains the FBX positive-Z forward axis.
-      // Aim at the actual arms mesh bounds instead of interpreting that helper quaternion as a Three.js camera.
-      camera.lookAt(armsCenter);
-    } else {
-      camera.position.copy(armsCenter).add(new THREE.Vector3(0, 0.45, -0.55));
-      camera.lookAt(armsCenter);
+
+    // Preserve the author's FPS camera orientation, but calculate a distance that fits
+    // the complete arms mesh inside the actual viewport. The exported helper is about
+    // half a metre from the skinned mesh, which clipped almost every projected corner.
+    const forward = anchor
+      ? new THREE.Vector3(0, 0, -1).applyQuaternion(anchor.getWorldQuaternion(new THREE.Quaternion())).normalize()
+      : new THREE.Vector3(0, -0.76, 0.65).normalize();
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), forward)).normalize();
+    let up = new THREE.Vector3().crossVectors(right, forward).normalize();
+    if (up.y < 0) up.negate();
+    const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+    const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
+    const tanV = Math.tan(verticalFov / 2);
+    const tanH = Math.tan(horizontalFov / 2);
+    let requiredDistance = 0;
+    const corners: THREE.Vector3[] = [];
+    for (let i = 0; i < 8; i++) {
+      corners.push(new THREE.Vector3(
+        i & 1 ? armsBounds.max.x : armsBounds.min.x,
+        i & 2 ? armsBounds.max.y : armsBounds.min.y,
+        i & 4 ? armsBounds.max.z : armsBounds.min.z
+      ));
     }
+    for (const corner of corners) {
+      const relative = corner.clone().sub(armsCenter);
+      const depth = relative.dot(forward);
+      const x = Math.abs(relative.dot(right));
+      const y = Math.abs(relative.dot(up));
+      requiredDistance = Math.max(requiredDistance, x / tanH - depth, y / tanV - depth);
+    }
+    const cameraDistance = Math.max(1.9, requiredDistance * 1.18 + 0.12);
+    // Move the complete pair of arms slightly towards the lower half of the image,
+    // leaving the central face unobstructed.
+    const lookTarget = armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
+    camera.position.copy(lookTarget).addScaledVector(forward, -cameraDistance);
+    camera.lookAt(lookTarget);
     camera.updateProjectionMatrix();
 
+
     camera.updateMatrixWorld(true);
-    model.updateMatrixWorld(true);
     model.updateMatrixWorld(true);
     const modelBounds = armsBounds;
     const modelCenter = modelBounds.getCenter(new THREE.Vector3());
     const modelSize = modelBounds.getSize(new THREE.Vector3());
     const projectedCenter = modelCenter.clone().project(camera);
-    const projectedCorners: number[][] = [];
-    for (let i = 0; i < 8; i++) {
-      const corner = new THREE.Vector3(
-        i & 1 ? modelBounds.max.x : modelBounds.min.x,
-        i & 2 ? modelBounds.max.y : modelBounds.min.y,
-        i & 4 ? modelBounds.max.z : modelBounds.min.z
-      ).project(camera);
-      projectedCorners.push([+corner.x.toFixed(3), +corner.y.toFixed(3), +corner.z.toFixed(3)]);
-    }
+    const projectedCorners: number[][] = corners.map((corner) => {
+      const projected = corner.clone().project(camera);
+      return [+projected.x.toFixed(3), +projected.y.toFixed(3), +projected.z.toFixed(3)];
+    });
+    const fitInsideViewport = projectedCorners.every((corner) =>
+      corner[0] >= -1.02 && corner[0] <= 1.02 && corner[1] >= -1.02 && corner[1] <= 1.02 && corner[2] >= 0 && corner[2] <= 1
+    );
     const meshSummary: Array<Record<string, unknown>> = [];
     model.traverse((object) => {
       const mesh = object as THREE.Mesh;
@@ -214,6 +241,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       size: modelSize.toArray(),
       projectedCenter: [projectedCenter.x, projectedCenter.y, projectedCenter.z],
       projectedCorners,
+      cameraDistance,
+      fitInsideViewport,
       meshCount: meshSummary.length,
       meshes: meshSummary
     };
