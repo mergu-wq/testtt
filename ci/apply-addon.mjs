@@ -139,12 +139,12 @@ if (ageSlider.includes(ticksOld)) ageSlider = ageSlider.replace(ticksOld, ticksN
 else if (!ageSlider.includes(ticksNew)) throw new Error('Nobody age-slider tick anchor not found; upstream source changed.');
 await write('src/yas/kaydirici.ts', ageSlider);
 
-let jerseyShader = await read('src/giysi/giysi.wgsl');
-const shaderAnchor = '@fragment fn fs(v: Ara) -> Cik {';
+jerseyShader = await read('src/giysi/giysi.wgsl');
+const shaderAnchorNext = '@fragment fn fs(v: Ara) -> Cik {';
 const designStart = jerseyShader.indexOf('fn cinconStar(');
-const designEnd = jerseyShader.indexOf(shaderAnchor);
+const designEnd = jerseyShader.indexOf(shaderAnchorNext);
 if (designStart < 0 || designEnd <= designStart) throw new Error('Cincon jersey shader insertion point not found.');
-const design = [
+const crestDesign = [
   'fn cinconStar(p: vec2f) -> f32 {',
   '  let a = atan2(p.y, p.x);',
   '  return length(p) - (0.62 + 0.28 * cos(5.0 * a));',
@@ -255,7 +255,7 @@ const design = [
   '}',
   ''
 ].join('\n');
-jerseyShader = jerseyShader.slice(0, designStart) + design + jerseyShader.slice(designEnd);
+jerseyShader = jerseyShader.slice(0, designStart) + crestDesign + jerseyShader.slice(designEnd);
 const oldRk = 'var ort = 0.0; var ipk = 1.0; var rk = gy[2].rgb;';
 const newRk = 'var ort = 0.0; var ipk = 1.0; var rk = cinconFormaRenk(v.u);';
 if (jerseyShader.includes(oldRk)) jerseyShader = jerseyShader.replace(oldRk, newRk);
