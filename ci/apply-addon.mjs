@@ -76,12 +76,38 @@ const kolInsert = [
   "    const q = s.hal?.c?.huy;",
   "    const dav = s as unknown as { davranis?: { c?: { huy?: { tutanak?: { t: number; ad: string }[] } } } };",
   "    const huy = dav.davranis?.c?.huy;",
-  "    return { stress: q?.S ?? 0, head: s.hal?.bas ?? null, jaw: q?.cene ?? 0, blink: q?.kapak ?? [], muscles: Array.from(q?.kas ?? []), reactionCount: huy?.tutanak?.length ?? 0, lastReaction: huy?.tutanak?.at(-1) ?? null };",
+  "    const tutanak = huy?.tutanak ?? [];",
+  "    return { stress: q?.S ?? 0, head: s.hal?.bas ?? null, jaw: q?.cene ?? 0, blink: q?.kapak ?? [], muscles: Array.from(q?.kas ?? []), reactionCount: tutanak.length, lastReaction: tutanak[tutanak.length - 1] ?? null };",
   "  },"
 ].join('\n');
 if (!worker.includes(kolAnchor)) throw new Error('KOL action registry anchor not found; upstream source changed.');
 if (!worker.includes('cinconDarbe(s,')) worker = worker.replace(kolAnchor, kolAnchor + kolInsert);
 
+const earlyWaitProbeFn = [
+  "const cinconWaitProbe = (name: string, task: Promise<unknown>): void => {",
+  "  const start = performance.now();",
+  "  performance.mark('cincon:wait:' + name + ':start');",
+  "  void task.then(() => {",
+  "    performance.mark('cincon:wait:' + name + ':ready');",
+  "    console.info('[CINCON_WAIT_STAGE]', name, Math.round(performance.now() - start));",
+  "  }, (error) => {",
+  "    performance.mark('cincon:wait:' + name + ':failed');",
+  "    console.error('[CINCON_WAIT_STAGE_FAILED]', name, String(error));",
+  "  });",
+  "};"
+].join('\\n') + '\\n';
+const faceAssetsAnchor = "const [G] = await Promise.all([giysiP, haritaP]);";
+const faceAssetsProbe = earlyWaitProbeFn + "cinconWaitProbe('clothing', giysiP);\\ncinconWaitProbe('face-maps', haritaP);\\ncinconWaitProbe('clothing-and-maps', Promise.all([giysiP, haritaP]));\\n" + faceAssetsAnchor;
+if (!worker.includes(faceAssetsAnchor)) throw new Error('Face asset wait anchor not found; upstream source changed.');
+if (!worker.includes("cinconWaitProbe('clothing'")) worker = worker.replace(faceAssetsAnchor, faceAssetsProbe);
+const facePartsAnchor = "const [kil, deri, gozEk, agac] = await Promise.all([kilTakP, deriP, gozEkP, agacP]);";
+const facePartsProbe = "cinconWaitProbe('hair', kilTakP);\\ncinconWaitProbe('skin', deriP);\\ncinconWaitProbe('eyes', gozEkP);\\ncinconWaitProbe('tree', agacP);\\ncinconWaitProbe('face-parts', Promise.all([kilTakP, deriP, gozEkP, agacP]));\\n" + facePartsAnchor;
+if (!worker.includes(facePartsAnchor)) throw new Error('Face geometry wait anchor not found; upstream source changed.');
+if (!worker.includes("cinconWaitProbe('face-parts'")) worker = worker.replace(facePartsAnchor, facePartsProbe);
+const renderResourcesAnchor = "const ag = await c.kaynakla(G.kafa, ADAM);";
+const renderResourcesProbe = "const cinconResourcesP = c.kaynakla(G.kafa, ADAM); cinconWaitProbe('render-resources', cinconResourcesP); const ag = await cinconResourcesP;";
+if (!worker.includes(renderResourcesAnchor)) throw new Error('Render resource wait anchor not found; upstream source changed.');
+if (!worker.includes("cinconWaitProbe('render-resources'")) worker = worker.replace(renderResourcesAnchor, renderResourcesProbe);
 const startupProbeAnchor = "const gozle = <T>(p: Promise<T>): Promise<T> => Promise.race([p, gozHatP.then(() => p)]);";
 const startupProbe = [
   "const cinconStartupProbe = (name: string, task: Promise<unknown>): void => {",
