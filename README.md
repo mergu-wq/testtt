@@ -2,12 +2,13 @@
 
 This repository is a private test workspace. It does not modify the upstream Nobody repository.
 
-On every push to main (and on manual dispatch), GitHub Actions:
+On every push to main or a `fix/**` branch (and on manual dispatch), GitHub Actions:
 1. Checks out the public EddizEge/nobody source into a temporary runner.
 2. Applies the Cincon overlay from addon/oyun.ts.
 3. Runs npm ci, npm run typecheck, and npm run build.
-4. Opens the built site in Chromium and checks the six game controls.
-5. When the CI Chromium provides WebGPU and the Nobody character reaches its ready phase, activates all six hit controls and checks the hit counter.
-6. Uploads the dist build and browser-test report as an Actions artifact.
+4. Opens the built site in Chromium, loads the arms-only overlay, and checks the six game controls.
+5. Triggers all six motion clips and verifies that the armature pose actually changes over rendered frames; a changed button/debug label alone is not counted as an animation pass.
+6. Waits a bounded time for Nobody's face renderer. If it reaches the interactive `isik` phase, the test presses all six real UI controls and checks that each hit reaches Nobody. If it does not, the report explicitly marks face integration as skipped rather than claiming it passed.
+7. Uploads the dist build, browser-test report, and (when Chromium can capture it) a screenshot as an Actions artifact.
 
-The browser test reports WebGPU availability separately, because hosted virtual machines may not expose the same GPU backend as a desktop browser.
+The browser report separates arms-only motion verification from full face/worker integration. WebGPU availability is reported separately because hosted virtual machines may not expose the same GPU backend as a desktop browser.
