@@ -164,7 +164,6 @@ function mount(api: NobodyApi): void {
       status.className = 'error';
     }
   };
-  void loadHands();
   check();
   window.setInterval(check, 300);
 }
