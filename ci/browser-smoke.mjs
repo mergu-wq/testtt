@@ -69,9 +69,18 @@ try {
     mode: window.__cinconArms?.guardMode ?? 'missing',
     left: window.__cinconArms?.guardLeftNdc ?? null,
     right: window.__cinconArms?.guardRightNdc ?? null,
+    leftTarget: window.__cinconArms?.guardLeftTargetNdc ?? null,
+    rightTarget: window.__cinconArms?.guardRightTargetNdc ?? null,
+    leftTip: window.__cinconArms?.guardLeftTipNdc ?? null,
+    rightTip: window.__cinconArms?.guardRightTipNdc ?? null,
+    leftControl: window.__cinconArms?.guardLeftControlNdc ?? null,
+    rightControl: window.__cinconArms?.guardRightControlNdc ?? null,
+    leftWristBase: window.__cinconArms?.guardLeftWristBaseNdc ?? null,
+    rightWristBase: window.__cinconArms?.guardRightWristBaseNdc ?? null,
     fistCurl: window.__cinconArms?.guardFistCurl ?? 0,
     reachFallback: window.__cinconArms?.guardReachFallback ?? true
   }));
+  await page.screenshot({ path: path.join(upstream, 'cincon-boxer-guard.png'), fullPage: false, animations: 'disabled', timeout: 30000 });
   const validGuardPoint = (point) => Array.isArray(point) && point.length === 3 &&
     point.every(Number.isFinite) && Math.abs(point[0]) < 1 && Math.abs(point[1]) < 1 &&
     point[2] >= 0 && point[2] <= 1;
