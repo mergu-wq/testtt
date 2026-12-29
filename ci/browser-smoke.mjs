@@ -40,10 +40,10 @@ try {
     worker.on('close', () => diagnostics.push('worker closed: ' + worker.url()));
   });
   await page.goto('http://127.0.0.1:4173/?armsDebug=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForSelector('#cg-panel', { timeout: 30000 });
+  await page.waitForSelector('#cg-panel', { polling: 100, timeout: 30000 });
   const buttonCount = await page.locator('#cg-buttons button').count();
   if (buttonCount !== 6) throw new Error('Expected six action buttons; found ' + buttonCount + '.');
-  await page.waitForFunction(() => window.__cinconArms?.state === 'ready' || window.__cinconArms?.state === 'failed', null, { timeout: 150000 });
+  await page.waitForFunction(() => window.__cinconArms?.state === 'ready' || window.__cinconArms?.state === 'failed', null, { polling: 100, timeout: 150000 });
   const armsInfo = await page.evaluate(() => window.__cinconArms || null);
   if (!armsInfo || armsInfo.state !== 'ready') throw new Error('First-person arms model failed to load: ' + JSON.stringify(armsInfo));
   if (armsInfo.debug?.fitInsideViewport !== true) {
@@ -52,7 +52,7 @@ try {
   const armsCanvas = page.locator('#cincon-arms-canvas');
   if (await armsCanvas.count() !== 1) throw new Error('The first-person arms canvas was not mounted.');
   await page.evaluate(() => window.__cinconArms?.showTest?.(true));
-  await page.waitForFunction(() => (window.__cinconArms?.renderFrames ?? 0) >= 3, null, { timeout: 10000 });
+  await page.waitForFunction(() => (window.__cinconArms?.renderFrames ?? 0) >= 3, null, { polling: 100, timeout: 10000 });
 
   const animationCases = [
     ['left', 'L', 'left:L'], ['right', 'R', 'right:R'], ['slap', 'L', 'slap:L'],
@@ -65,7 +65,7 @@ try {
       if (!state?.hitTest) throw new Error('Arms hitTest hook is unavailable.');
       state.hitTest(m, selectedSide, () => { if (window.__cinconArms) window.__cinconArms.impactFired = true; });
     }, [move, side]);
-    await page.waitForFunction((value) => window.__cinconArms?.lastMove === value, expected, { timeout: 5000 });
+    await page.waitForFunction((value) => window.__cinconArms?.lastMove === value, expected, { polling: 100, timeout: 5000 });
     await page.waitForFunction(() => {
       const state = window.__cinconArms;
       return (state?.animationFrames ?? 0) >= 2 && (state?.poseDelta ?? 0) > 0.0001;
@@ -104,7 +104,7 @@ try {
     })));
   }
 
-  await page.waitForFunction(() => Boolean(window.nobody?.durum), null, { timeout: 30000 });
+  await page.waitForFunction(() => Boolean(window.nobody?.durum), null, { polling: 100, timeout: 30000 });
   const gpu = await page.evaluate(() => Boolean(navigator.gpu));
   let phase = await page.evaluate(() => window.nobody?.durum?.evre ?? 'unknown');
 
@@ -115,7 +115,7 @@ try {
       await page.waitForFunction(() => {
         const value = window.nobody?.durum?.evre ?? '';
         return value === 'isik' || ['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(value);
-      }, null, { timeout: 90000 });
+      }, null, { polling: 100, timeout: 90000 });
     } catch {}
     phase = await page.evaluate(() => window.nobody?.durum?.evre ?? 'unknown');
   }
@@ -125,7 +125,7 @@ try {
     await page.waitForFunction(() =>
       /OYUN HAZIR/.test(document.querySelector('#cg-status')?.textContent ?? ''),
       null,
-      { timeout: 15000 }
+      { polling: 100, timeout: 15000 }
     );
     await page.evaluate(() => {
       const api = window.nobody;
@@ -145,11 +145,11 @@ try {
     for (let i = 0; i < buttonCount; i++) {
       await page.locator('#cg-buttons button').nth(i).click();
       const expectedCount = String(i + 1);
-      await page.waitForFunction((n) => document.querySelector('#cg-count')?.textContent === n, expectedCount, { timeout: 15000 });
+      await page.waitForFunction((n) => document.querySelector('#cg-count')?.textContent === n, expectedCount, { polling: 100, timeout: 15000 });
       await page.waitForFunction(
         (value) => window.__cinconArms?.lastMove === value,
         ['left:L','right:R','slap:L','kick:R','head:L','nose:R'][i],
-        { timeout: 5000 }
+        { polling: 100, timeout: 5000 }
       );
     }
     const contactProbe = await page.evaluate(() => ({
