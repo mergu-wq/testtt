@@ -32,9 +32,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const pageErrors = [];
   const diagnostics = [];
+  const workerContexts = [];
   page.on('pageerror', (error) => pageErrors.push(String(error)));
   page.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warning') diagnostics.push('page ' + message.type() + ': ' + message.text()); });
   page.on('worker', (worker) => {
+    workerContexts.push(worker);
     diagnostics.push('worker started: ' + worker.url());
     worker.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warning') diagnostics.push('worker ' + message.type() + ': ' + message.text()); });
     worker.on('close', () => diagnostics.push('worker closed: ' + worker.url()));
@@ -107,6 +109,15 @@ try {
   await page.waitForFunction(() => Boolean(window.nobody?.durum), null, { polling: 100, timeout: 30000 });
   const gpu = await page.evaluate(() => Boolean(navigator.gpu));
   let phase = await page.evaluate(() => window.nobody?.durum?.evre ?? 'unknown');
+  const gpuError = await page.evaluate(() => document.documentElement.dataset.cinconGpuError ?? null);
+  const workerProgress = await Promise.all(workerContexts.map(async (worker, index) => {
+    try {
+      const marks = await worker.evaluate(() => performance.getEntriesByType('mark').map((entry) => entry.name).filter((name) => name.startsWith('an ')));
+      return { index, url: worker.url(), marks };
+    } catch (error) {
+      return { index, url: worker.url(), error: String(error) };
+    }
+  }));
 
   // Keep the hand-only test independent, but give the full Nobody face pipeline
   // a bounded opportunity to reach its interactive phase before reporting integration.
