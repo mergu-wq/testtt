@@ -91,7 +91,7 @@ function mount(api: NobodyApi): void {
     try {
       const controller = await cinconEllerKur(root);
       hands = controller;
-      if (armsDebug && window.__cinconArms) window.__cinconArms.hitTest = (move, side) => controller.hit(move, side);
+      if (armsDebug && window.__cinconArms) window.__cinconArms.hitTest = (move, side, onImpact) => controller.hit(move, side, onImpact);
       controller.visible(api.durum.evre === 'isik');
       if (pendingHit) {
         const queued = pendingHit;
