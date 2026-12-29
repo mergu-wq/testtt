@@ -36,6 +36,11 @@ jobs:
         run: npm run typecheck --prefix upstream
       - name: Build original Nobody plus Cincon
         run: npm run build --prefix upstream
+      - name: Verify Vercel deployment build
+        run: |
+          npm ci
+          npm run build
+          test -f dist/index.html
       - name: Install browser test tool
         run: npm install --prefix upstream --no-save --package-lock=false playwright
       - name: Install Chromium
