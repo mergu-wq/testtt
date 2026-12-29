@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; fallbackFrameCount?: number; lastFrameScheduler?: string; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number };
   }
 }
 
@@ -345,10 +345,33 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     };
     const recoveryFrom = new Map<THREE.Object3D, THREE.Quaternion>();
     let recoveryProgress = 1;
+    let animationState: 'idle' | 'playing' | 'recovering' = 'idle';
+    let clipCompleted = false;
+    let recoveryComplete = true;
+    let restPoseError = 0;
+    const publishLifecycle = (): void => {
+      if (!window.__cinconArms) return;
+      window.__cinconArms.animationState = animationState;
+      window.__cinconArms.clipCompleted = clipCompleted;
+      window.__cinconArms.recoveryComplete = recoveryComplete;
+      window.__cinconArms.recoveryProgress = recoveryProgress;
+      window.__cinconArms.restPoseError = restPoseError;
+    };
+    const measureRestPoseError = (): number => {
+      let error = 0;
+      for (const bone of measuredPoseNodes) {
+        const base = basePose.get(bone);
+        if (base) error += 1 - Math.min(1, Math.abs(base.dot(bone.quaternion)));
+      }
+      return error;
+    };
     const beginRecovery = (): void => {
       recoveryFrom.clear();
       for (const bone of controlled) recoveryFrom.set(bone, bone.quaternion.clone());
       recoveryProgress = 0;
+      animationState = 'recovering';
+      recoveryComplete = false;
+      publishLifecycle();
     };
     const updateRecovery = (dt: number): void => {
       if (recoveryProgress >= 1) return;
@@ -359,7 +382,13 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         const base = basePose.get(bone);
         if (start && base) bone.quaternion.copy(start).slerp(base, eased);
       }
-      if (recoveryProgress >= 1) recoveryFrom.clear();
+      if (recoveryProgress >= 1) {
+        recoveryFrom.clear();
+        animationState = 'idle';
+        recoveryComplete = true;
+        restPoseError = measureRestPoseError();
+      }
+      publishLifecycle();
     };
     const applyMocap = (name: ClipName, t: number): void => {
       const clip = decodeClip(name);
@@ -420,6 +449,11 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       motionFrames = 0;
       maxPoseDelta = 0;
       motionProgress = 0;
+      animationState = 'playing';
+      clipCompleted = false;
+      recoveryComplete = false;
+      recoveryProgress = 0;
+      restPoseError = Number.POSITIVE_INFINITY;
       recoveryFrom.clear();
       recoveryProgress = 1;
       lastMove = move + ':' + side;
@@ -430,6 +464,11 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         window.__cinconArms.animationFrames = 0;
         window.__cinconArms.poseDelta = 0;
         window.__cinconArms.animationProgress = 0;
+        window.__cinconArms.animationState = 'playing';
+        window.__cinconArms.clipCompleted = false;
+        window.__cinconArms.recoveryComplete = false;
+        window.__cinconArms.recoveryProgress = 0;
+        window.__cinconArms.restPoseError = Number.POSITIVE_INFINITY;
         window.__cinconArms.impactFired = false;
         window.__cinconArms.impactExpected = clip.impactTime / config.speed;
         window.__cinconArms.impactActual = 0;
@@ -466,6 +505,14 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         if (active.time > clip.duration) {
           // Fail safe: never leave a face hit waiting if a clip is malformed or interrupted at its end.
           if (!active.impactTriggered) triggerImpact(active);
+          motionProgress = 1;
+          clipCompleted = true;
+          animationState = 'recovering';
+          if (window.__cinconArms) {
+            window.__cinconArms.animationProgress = 1;
+            window.__cinconArms.clipCompleted = true;
+            window.__cinconArms.animationState = 'recovering';
+          }
           running = null;
           beginRecovery();
         }
@@ -569,7 +616,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (window.__cinconArms) window.__cinconArms.debug = cameraDebug;
     };
     window.addEventListener('resize', resize, { passive: true });
-    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug, showTest: setVisible, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', lastRenderAt };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0), arms-only mesh', debug: cameraDebug, showTest: setVisible, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
 
     return {
       state: 'ready',
