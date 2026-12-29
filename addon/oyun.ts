@@ -22,7 +22,6 @@ type NobodyApi = {
 declare global {
   interface Window {
     nobody?: NobodyApi;
-  __cinconArms?: { state: string; lastMove: string; model: string; error?: string };
   }
 }
 
