@@ -1,8 +1,9 @@
 export {};
 
 type Side = 'L' | 'R';
+type HitId = 'left' | 'right' | 'slap' | 'kick' | 'head' | 'nose';
 type Hit = {
-  id: string;
+  id: HitId;
   title: string;
   key: string;
   icon: string;
@@ -70,10 +71,10 @@ function mount(api: NobodyApi): void {
 
   const buttons = root.querySelector('#cg-buttons') as HTMLDivElement;
   const status = root.querySelector('#cg-status') as HTMLDivElement;
-  type HandsController = { hit: (move: Hit['id'], side: Side) => void; visible: (show: boolean) => void; dispose: () => void };
+  type HandsController = { hit: (move: HitId, side: Side) => void; visible: (show: boolean) => void; dispose: () => void };
   let hands: HandsController | null = null;
   let handsLoading = false;
-  let pendingHit: { move: Hit['id']; side: Side } | null = null;
+  let pendingHit: { move: HitId; side: Side } | null = null;
   const countEl = root.querySelector('#cg-count') as HTMLSpanElement;
   const hitFx = root.querySelector('#cg-hitfx') as HTMLDivElement;
 
@@ -86,9 +87,10 @@ function mount(api: NobodyApi): void {
     handsLoading = true;
     try {
       const module = await import('./eller.ts');
-      hands = await module.cinconEllerKur(root);
-      hands.visible(api.durum.evre === 'isik');
-      if (pendingHit) { hands.hit(pendingHit.move, pendingHit.side); pendingHit = null; }
+      const controller = await module.cinconEllerKur(root);
+      hands = controller;
+      controller.visible(api.durum.evre === 'isik');
+      if (pendingHit) { controller.hit(pendingHit.move, pendingHit.side); pendingHit = null; }
       if (ready) { status.textContent = 'OYUN HAZIR · 3D ELLER HAZIR'; status.className = 'ready'; }
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
