@@ -19,6 +19,7 @@ type NobodyApi = {
 declare global {
   interface Window {
     nobody?: NobodyApi;
+  __cinconArms?: { state: string; lastMove: string; model: string; error?: string };
   }
 }
 
@@ -69,6 +70,10 @@ function mount(api: NobodyApi): void {
 
   const buttons = root.querySelector('#cg-buttons') as HTMLDivElement;
   const status = root.querySelector('#cg-status') as HTMLDivElement;
+  type HandsController = { hit: (move: Hit['id'], side: Side) => void; visible: (show: boolean) => void; dispose: () => void };
+  let hands: HandsController | null = null;
+  let handsLoading = false;
+  let pendingHit: { move: Hit['id']; side: Side } | null = null;
   const countEl = root.querySelector('#cg-count') as HTMLSpanElement;
   const hitFx = root.querySelector('#cg-hitfx') as HTMLDivElement;
 
@@ -76,6 +81,22 @@ function mount(api: NobodyApi): void {
   let nextSide: Side = 'L';
   let busy = false;
   let ready = false;
+  const loadHands = async (): Promise<void> => {
+    if (handsLoading || hands) return;
+    handsLoading = true;
+    try {
+      const module = await import('./eller.ts');
+      hands = await module.cinconEllerKur(root);
+      hands.visible(api.durum.evre === 'isik');
+      if (pendingHit) { hands.hit(pendingHit.move, pendingHit.side); pendingHit = null; }
+      if (ready) { status.textContent = 'OYUN HAZIR · 3D ELLER HAZIR'; status.className = 'ready'; }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      status.textContent = '3D el modeli yüklenemedi; vuruşlar çalışıyor.';
+      status.title = detail;
+      console.error('[CINCON_ARMS_LOAD]', error);
+    }
+  };
 
   const doHit = async (hit: Hit): Promise<void> => {
     if (!ready || busy) return;
@@ -83,6 +104,7 @@ function mount(api: NobodyApi): void {
     const side = hit.side === 'alternate' ? nextSide : hit.side;
     if (hit.side === 'alternate') nextSide = nextSide === 'L' ? 'R' : 'L';
     try {
+      if (hands) hands.hit(hit.id, side); else pendingHit = { move: hit.id, side };
       await api.cagri('cinconDarbe', hit.region, side, hit.force);
       count += 1;
       countEl.textContent = String(count);
@@ -126,16 +148,20 @@ function mount(api: NobodyApi): void {
     const phase = api.durum.evre;
     if (phase === 'isik') {
       ready = true;
-      status.textContent = 'OYUN HAZIR';
+      void loadHands();
+      hands?.visible(true);
+      status.textContent = hands ? 'OYUN HAZIR · 3D ELLER HAZIR' : 'OYUN HAZIR · 3D ELLER YÜKLENİYOR';
       status.className = 'ready';
     } else if (['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(phase)) {
       ready = false;
+      hands?.visible(false);
       const detail = document.documentElement.dataset.cinconGpuError;
       status.textContent = detail ? ('GPU: ' + detail.slice(0, 115)) : 'WebGPU yüzü başlatılamadı. Chrome / Edge ve donanım hızlandırmayı kontrol et.';
       status.title = detail || 'WebGPU yüzü başlatılamadı';
       status.className = 'error';
     }
   };
+  void loadHands();
   check();
   window.setInterval(check, 300);
 }
