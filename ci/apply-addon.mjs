@@ -18,17 +18,17 @@ if (!main.includes("import '../cincon/oyun.ts';")) {
 await write('src/sayfa/ana.ts', main);
 
 let worker = await read('src/sayfa/sahne_isci.ts');
-const workerAnchor = "  /** İmleç, basılı mı (sol düğme). */ aletYer(s, x: number, y: number, basili = false) {";
-const workerInsert =
-  "  /** Cincon sends hits into Nobody's original Huy response queue. */\n" +
+const kolAnchor = "const KOL: Record<string, (s: Sahne, ...v: never[]) => unknown> = {";
+const kolInsert =
+  "\n  /** Cincon hit input routes directly into Nobody's original Huy reaction queue. */\n" +
   "  cinconDarbe(s, bolge: 'yanak' | 'kulak' | 'burunucu' | 'cene' | 'alin', yan: 'L' | 'R', kuvvet: number) {\n" +
   "    const olaylar = (s as unknown as { olaylar: unknown[] }).olaylar;\n" +
   "    if (!Array.isArray(olaylar)) throw new Error('Nobody hit queue is unavailable.');\n" +
   "    olaylar.push({ tur: 'saplak', bolge, yan, kuvvet: Math.max(0.1, Math.min(1, kuvvet)) });\n" +
   "    return true;\n" +
-  "  },\n";
-if (!worker.includes(workerAnchor)) throw new Error('sahne_isci.ts anchor not found; upstream source changed.');
-if (!worker.includes('cinconDarbe(s,')) worker = worker.replace(workerAnchor, workerInsert + workerAnchor);
+  "  },";
+if (!worker.includes(kolAnchor)) throw new Error('KOL action registry anchor not found; upstream source changed.');
+if (!worker.includes('cinconDarbe(s,')) worker = worker.replace(kolAnchor, kolAnchor + kolInsert);
 await write('src/sayfa/sahne_isci.ts', worker);
 
 let html = await read('index.html');
