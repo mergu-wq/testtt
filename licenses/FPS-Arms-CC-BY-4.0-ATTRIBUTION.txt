@@ -1,0 +1,18 @@
+FPS-Arms-3D — asset attribution
+
+Original glTF asset: “FPS AK-74m animations”
+Creator named in glTF asset metadata: Cransh (@ccransh)
+Source: https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14
+Embedded asset license: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License: https://creativecommons.org/licenses/by/4.0/
+
+The original Sketchfab description additionally credits the FPS arms source to DJMaesen (@bumstrum) and the AK-74m model to Creationwasteland. The AK-74m and magazine mesh primitives are removed from the Cincon build; only the arms mesh, its rig and the required base-color texture are retained.
+
+Changes made for Cincon:
+- Excluded the AK-74m and magazine mesh primitives.
+- Kept the first-person arms mesh and its skeletal rig.
+- Removed unused firearm material/texture references.
+- Reused the idle rig as the neutral pose and retargeted CMU motion-capture strike clips to the arm and finger bones.
+- Added a dedicated transparent Three.js overlay and camera framing.
+
+The asset creators do not endorse Cincon or this project.
