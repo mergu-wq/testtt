@@ -1,0 +1,55 @@
+name: Cincon build and browser test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout test workspace
+        uses: actions/checkout@v7
+      - name: Checkout original Nobody source
+        uses: actions/checkout@v7
+        with:
+          repository: EddizEge/nobody
+          ref: main
+          path: upstream
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: upstream/package-lock.json
+      - name: Apply Cincon addon
+        run: node ci/apply-addon.mjs
+      - name: Install original project dependencies
+        run: npm ci --prefix upstream
+      - name: TypeScript check
+        run: npm run typecheck --prefix upstream
+      - name: Build original Nobody plus Cincon
+        run: npm run build --prefix upstream
+      - name: Install browser test tool
+        run: npm install --prefix upstream --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: upstream/node_modules/.bin/playwright install --with-deps chromium
+      - name: Test in Chromium
+        run: node ci/browser-smoke.mjs
+      - name: Upload built site and test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cincon-build-and-browser-test
+          path: |
+            upstream/dist/
+            upstream/cincon-browser-test.txt
+            upstream/cincon-browser-smoke.png
+          if-no-files-found: warn
+          retention-days: 7
