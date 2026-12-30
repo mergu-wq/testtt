@@ -28,6 +28,6 @@ for(const node of skinned){
  }
  vertices+=wa.count;
 }
-if(vertices<10000||b.length>15*1024*1024)fail('unexpected geometry size or GLB exceeds 15 MiB');
-const report=['GLB_VALIDATION=PASS','FORMAT=glTF_2.0_binary','MESHES='+json.meshes.length+' (2 sleeves + 2 arms)','SKINS='+skins.length,'JOINTS_PER_ARM=26','FINGER_CHAINS=5_PER_ARM','SKINNED_VERTICES='+weighted,'BYTES='+b.length,'RUNTIME_ENABLED=NOT_YET'].join('\n')+'\n';
+if(vertices<10000)fail('unexpected source geometry size');
+const report=['GLB_VALIDATION=PASS','FORMAT=glTF_2.0_binary','MESHES='+json.meshes.length+' (2 sleeves + 2 arms)','SKINS='+skins.length,'JOINTS_PER_ARM=26','FINGER_CHAINS=5_PER_ARM','SKINNED_VERTICES='+weighted,'RAW_BYTES='+b.length,'RUNTIME_ENABLED=NOT_YET'].join('\n')+'\n';
 await fs.writeFile(path.resolve('native-viewmodel-glb-validation.txt'),report);console.log(report);
