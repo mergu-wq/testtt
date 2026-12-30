@@ -211,31 +211,6 @@ try {
     })));
   }
 
-  // Exercise the exact production UI path, not only the internal hitTest hook.
-  await page.evaluate(() => {
-    const debug = window.__cinconGameDebug;
-    if (!debug) throw new Error('Game UI test hook is unavailable.');
-    debug.armReadyForTest();
-  });
-  const renderFramesBeforeUiHit = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
-  await page.locator('#cg-buttons [data-action="left"]').click();
-  await page.waitForFunction(() => window.__cinconArms?.lastMove === 'left:L'
-    && window.__cinconArms?.animationState === 'playing'
-    && (window.__cinconArms?.animationFrames ?? 0) >= 2, null, { polling: 100, timeout: 8000 });
-  const uiHitState = await page.evaluate(() => ({
-    game: window.__cinconGameDebug?.snapshot() ?? null,
-    lastMove: window.__cinconArms?.lastMove ?? '',
-    animationState: window.__cinconArms?.animationState ?? 'unknown',
-    renderFrames: window.__cinconArms?.renderFrames ?? 0,
-    opacity: document.querySelector('#cincon-arms-canvas') instanceof HTMLCanvasElement
-      ? getComputedStyle(document.querySelector('#cincon-arms-canvas')!).opacity
-      : 'missing'
-  }));
-  if (!uiHitState.game?.handsReady || uiHitState.game.canvasOpacity !== '1' || uiHitState.opacity !== '1'
-    || uiHitState.animationState !== 'playing' || uiHitState.renderFrames <= renderFramesBeforeUiHit) {
-    throw new Error('Right-panel button did not produce a visible 3D fist animation: ' + JSON.stringify(uiHitState));
-  }
-
   await page.waitForFunction(() => Boolean(window.nobody?.durum), null, { polling: 100, timeout: 30000 });
   const gpu = await page.evaluate(() => Boolean(navigator.gpu));
   let phase = await page.evaluate(() => window.nobody?.durum?.evre ?? 'unknown');
@@ -292,7 +267,27 @@ try {
         return original(name, ...args);
       };
     });
-    for (let i = 0; i < buttonCount; i++) {
+    // First action is a real click on the production right-panel button; verify
+    // that it starts an on-screen 3D fist, not just the emoji reaction.
+    const renderFramesBeforeUiHit = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
+    await page.locator('#cg-buttons [data-action="left"]').click();
+    await page.waitForFunction(() => window.__cinconArms?.lastMove === 'left:L'
+      && window.__cinconArms?.animationState === 'playing'
+      && (window.__cinconArms?.animationFrames ?? 0) >= 2, null, { polling: 100, timeout: 8000 });
+    const uiHitState = await page.evaluate(() => ({
+      game: window.__cinconGameDebug?.snapshot() ?? null,
+      lastMove: window.__cinconArms?.lastMove ?? '',
+      animationState: window.__cinconArms?.animationState ?? 'unknown',
+      renderFrames: window.__cinconArms?.renderFrames ?? 0,
+      opacity: document.querySelector('#cincon-arms-canvas') instanceof HTMLCanvasElement
+        ? getComputedStyle(document.querySelector('#cincon-arms-canvas')!).opacity
+        : 'missing'
+    }));
+    if (!uiHitState.game?.handsReady || uiHitState.game.canvasOpacity !== '1' || uiHitState.opacity !== '1'
+      || uiHitState.animationState !== 'playing' || uiHitState.renderFrames <= renderFramesBeforeUiHit) {
+      throw new Error('Right-panel button did not produce a visible 3D fist animation: ' + JSON.stringify(uiHitState));
+    }
+    for (let i = 1; i < buttonCount; i++) {
       await page.locator('#cg-buttons button').nth(i).click();
       const expectedCount = String(i + 1);
       await page.waitForFunction((n) => document.querySelector('#cg-count')?.textContent === n, expectedCount, { polling: 100, timeout: 15000 });
