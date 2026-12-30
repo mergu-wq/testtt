@@ -22,19 +22,19 @@ let ni=nodes.push({name,mesh:mi,...(skin!==null?{skin}:{})})-1;return ni;}
 meshOut(meshes[0],'Native shirt',null,null,null);
 function segdist(p,a,c){let d=c.map((v,i)=>v-a[i]),q=p.map((v,i)=>v-a[i]),t=Math.max(0,Math.min(1,q.reduce((s,v,i)=>s+v*d[i],0)/(d.reduce((s,v)=>s+v*v,0)||1)));return Math.hypot(...p.map((v,i)=>v-a[i]-t*d[i]));}
 function rigFor(side){let s=side===0?1:-1,arr=[];function push(name,parent,pos){arr.push({name,parent,pos});return arr.length-1;}
-const prefix=side?'Right':'Left';push(prefix+'Root',-1,[0,0,0]);push(prefix+'Shoulder',0,[s*.185,-.17,-.035]);push(prefix+'Arm',1,[s*.218,-.35,-.025]);push(prefix+'Elbow',2,[s*.232,-.515,-.02]);push(prefix+'ForeArm',3,[s*.25,-.68,.005]);push(prefix+'Wrist',4,[s*.258,-.78,.03]);push(prefix+'Hand',5,[s*.258,-.835,.03]);
+const prefix=side?'Left':'Right';push(prefix+'Root',-1,[0,0,0]);push(prefix+'Shoulder',0,[s*.185,-.17,-.035]);push(prefix+'Arm',1,[s*.218,-.35,-.025]);push(prefix+'Elbow',2,[s*.232,-.515,-.02]);push(prefix+'ForeArm',3,[s*.25,-.68,.005]);push(prefix+'Wrist',4,[s*.258,-.78,.03]);push(prefix+'Hand',5,[s*.258,-.835,.03]);
 const z=[-.031,-.0105,.0105,.032,.055],xmm=[-3,1,3,2,-7],drop=[.088,.097,.099,.095,.045],len=[.075,.088,.094,.087,.058],sway=.125;
 for(let f=0;f<5;f++){let par=6,n=f===4?3:4;for(let k=1;k<=n;k++){let t=k/n,d=drop[f]+len[f]*t;let yy=f===4?-.78-d: -.78-d;let zz=.038+z[f]+(f===4?.018*t:0)+sway*d;let xx=.261+xmm[f]*.001+(f===4?-.036*t:0)+.035*d;par=push((side?'Right':'Left')+'Hand'+['Index','Middle','Ring','Little','Thumb'][f]+k,par,[s*xx,yy,zz]);}}
 return arr;}
 for(let side=0;side<2;side++){let r=rigFor(side),jn=[];
 for(let i=0;i<r.length;i++){let x=r[i],local=x.parent<0?x.pos:x.pos.map((v,k)=>v-r[x.parent].pos[k]);let ni=nodes.push({name:x.name,translation:local})-1;jn.push(ni);if(x.parent>=0){nodes[jn[x.parent]].children??=[];nodes[jn[x.parent]].children.push(ni);}}
 roots.push(jn[0]);let ib=[];for(let x of r){let [a,y,z]=x.pos;ib.push(1,0,0,0,0,1,0,0,0,0,1,0,-a,-y,-z,1);}
-let iba=ac(F(ib),5126,'MAT4',r.length);let si=skins.push({name:(side?'Right':'Left')+' articulated arm, hand and finger rig',joints:jn,skeleton:jn[0],inverseBindMatrices:iba})-1;
+let iba=ac(F(ib),5126,'MAT4',r.length);let si=skins.push({name:(side?'Left':'Right')+' articulated arm, hand and finger rig',joints:jn,skeleton:jn[0],inverseBindMatrices:iba})-1;
 let segments=[];for(let i=1;i<=5;i++)segments.push({a:r[i].pos,c:r[i+1].pos,j0:i,j1:i+1,scale:i===1?.12:.1});
 let starts=[7,11,15,19,23];for(let f=0;f<5;f++){let n=f===4?3:4,chain=[6,...Array.from({length:n},(_,k)=>starts[f]+k)];for(let k=0;k<chain.length-1;k++)segments.push({a:r[chain[k]].pos,c:r[chain[k+1]].pos,j0:chain[k],j1:chain[k+1],scale:.025});}
 let jj=[],ww=[];for(let v of meshes[side+1].vs){let q=[v.p[0],v.p[1],v.p[2]],cands=segments.filter((x,i)=>q[1]<-.855?i>=5:i<5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);if(!cands.length)cands=segments.slice(0,5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);
 let w=cands.map(x=>Math.max(1e-8,Math.exp(-Math.pow(x.d/x.x.scale,2)))),sum=w.reduce((a,b)=>a+b,0)||1;jj.push([cands[0].x.j0,cands[1]?.x.j1??cands[0].x.j1,0,0]);ww.push([w[0]/sum,(w[1]||0)/sum,0,0]);}
-let ni=meshOut(meshes[side+1],(side?'Right':'Left')+' anatomical arm and independently articulated fingers',si,jj,ww);roots.push(ni);}
+let ni=meshOut(meshes[side+1],(side?'Left':'Right')+' anatomical arm and independently articulated fingers',si,jj,ww);roots.push(ni);}
 const gltf={asset:{version:'2.0',generator:'Cincon native Nobody C++ geometry exporter'},scene:0,scenes:[{nodes:roots}],nodes,meshes:glMeshes,skins,materials:mats,accessors:acc,bufferViews:views,buffers:[{byteLength:bl}]};
 let js=Buffer.from(JSON.stringify(gltf)),jp=(4-js.length%4)%4,bin=Buffer.concat([...chunks,Buffer.alloc((4-bl%4)%4)]),total=12+8+js.length+jp+8+bin.length;
 let h=Buffer.alloc(12);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(total,8);let jh=Buffer.alloc(8);jh.writeUInt32LE(js.length+jp);jh.writeUInt32LE(0x4e4f534a,4);let bh=Buffer.alloc(8);bh.writeUInt32LE(bin.length);bh.writeUInt32LE(0x004e4942,4);
