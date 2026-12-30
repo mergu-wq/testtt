@@ -50,9 +50,9 @@ const STYLE = [
   '#cg-panel button .cg-icon{display:block;font-size:21px}',
   '#cg-status{margin:9px 2px 1px;text-align:center;font-size:10px;color:#d2c3a8;min-height:28px;overflow-wrap:anywhere;max-height:68px;overflow:auto}',
   '#cg-status.ready{color:#efd37d}#cg-status.error{color:#ff9a9a}',
-  '#cg-hitfx{position:absolute;left:50%;top:42%;font-size:80px;opacity:0;pointer-events:none}',
-  '#cg-hitfx.play{animation:cg-impact .4s ease-out}',
-  '@keyframes cg-impact{0%{opacity:0;transform:scale(.3) rotate(-20deg)}30%{opacity:1;transform:scale(1.2) rotate(8deg)}100%{opacity:0;transform:scale(1.5) rotate(18deg)}}',
+  '#cg-hitfx{position:absolute;left:50%;top:42%;width:82px;height:82px;border:2px solid rgba(238,195,99,.88);border-radius:50%;box-shadow:0 0 26px rgba(238,195,99,.30);opacity:0;transform:translate(-50%,-50%) scale(.32);pointer-events:none}',
+  '#cg-hitfx.play{animation:cg-impact .34s ease-out}',
+  '@keyframes cg-impact{0%{opacity:0;transform:translate(-50%,-50%) scale(.32)}24%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}',
   /* The upstream sound toggle must stay above the game overlay. */
   '#ui #ses{z-index:100;pointer-events:auto;opacity:.85}',
   '@media(max-width:700px){#cg-panel{top:auto;bottom:8px;left:50%;right:auto;transform:translateX(-50%);width:min(96vw,430px);padding:8px}#cg-buttons{grid-template-columns:repeat(3,1fr);gap:5px}#cg-panel button{min-height:48px;font-size:10px}}'
@@ -80,7 +80,6 @@ function mount(api: NobodyApi): void {
   type HandsController = { hit: (move: HitId, side: Side, onImpact?: () => void) => void; visible: (show: boolean) => void; dispose: () => void };
   let hands: HandsController | null = null;
   let handsLoading = false;
-  const armsDebug = new URLSearchParams(location.search).get('armsDebug') === '1';
   let handsFailed = false;
   const countEl = root.querySelector('#cg-count') as HTMLSpanElement;
   const hitFx = root.querySelector('#cg-hitfx') as HTMLDivElement;
@@ -101,11 +100,12 @@ function mount(api: NobodyApi): void {
     try {
       const controller = await cinconEllerKur(root);
       hands = controller;
-      if (armsDebug && window.__cinconArms) window.__cinconArms.hitTest = (move, side, onImpact) => controller.hit(move, side, onImpact);
-      // Load the FPS hands before the user can hit. Keep them hidden until the game
-      // is ready, then reveal the actual WebGL canvas (not just the emoji hit effect).
-      controller.visible(ready || armsDebug);
-      if (ready) { status.textContent = 'OYUN HAZIR · 3D ELLER GÖRÜNÜR'; status.className = 'ready'; }
+      if (window.__cinconArms) window.__cinconArms.hitTest = (move, side, onImpact) => controller.hit(move, side, onImpact);
+      // The first-person guard is an independent WebGL overlay. Reveal it as soon
+      // as the rig is loaded; do not wait for the face renderer's later "isik" state.
+      controller.visible(true);
+      status.textContent = ready ? 'OYUN HAZIR · 3D BOKS GARDI AKTIF' : '3D BOKS GARDI HAZIR · KARAKTER YÜKLENİYOR';
+      status.className = 'ready';
       syncButtons();
     } catch (error) {
       handsFailed = true;
@@ -121,7 +121,13 @@ function mount(api: NobodyApi): void {
   };
 
   const doHit = async (hit: Hit): Promise<void> => {
-    if (!ready || busy) return;
+    if (!ready || busy) {
+      if (!ready && hands) {
+        status.textContent = '3D BOKS GARDI AKTIF · KARAKTER HENÜZ HAZIR DEĞİL';
+        status.className = 'ready';
+      }
+      return;
+    }
     // Never send a face-only hit and show only an emoji when the visible fist rig
     // is missing. This was the misleading fallback users experienced.
     if (!hands) {
@@ -154,7 +160,8 @@ function mount(api: NobodyApi): void {
       });
       count += 1;
       countEl.textContent = String(count);
-      hitFx.textContent = hit.icon;
+      // The actual fist is the strike visual; never replace it with a large emoji.
+      hitFx.textContent = '';
       hitFx.classList.remove('play');
       void hitFx.offsetWidth;
       hitFx.classList.add('play');
@@ -210,12 +217,23 @@ function mount(api: NobodyApi): void {
       syncButtons();
     } else if (['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(phase)) {
       ready = false;
-      hands?.visible(armsDebug);
+      // Face WebGPU may fail while the independent first-person arm renderer is healthy.
+      hands?.visible(true);
       syncButtons();
       const detail = document.documentElement.dataset.cinconGpuError;
       status.textContent = detail ? ('GPU: ' + detail.slice(0, 115)) : 'WebGPU yüzü başlatılamadı. Chrome / Edge ve donanım hızlandırmayı kontrol et.';
       status.title = detail || 'WebGPU yüzü başlatılamadı';
       status.className = 'error';
+    } else {
+      // Show the player's own guard even while face clothing/maps are still loading.
+      hands?.visible(true);
+      if (!ready && hands && !handsFailed) {
+        status.textContent = '3D BOKS GARDI AKTIF · KARAKTER YÜKLENİYOR';
+        status.className = 'ready';
+      } else if (!ready && handsFailed) {
+        status.textContent = '3D ELLER YÜKLENEMEDİ · VURUŞLAR DEVRE DIŞI';
+        status.className = 'error';
+      }
     }
   };
   // Test-only control mirrors the actual playable state so CI can click the real
@@ -239,8 +257,8 @@ function mount(api: NobodyApi): void {
       })
     };
   }
-  // Preload the arms mesh as soon as the game overlay mounts. It will remain
-  // transparent until the face/game scene reaches the playable phase.
+  // Preload and reveal the arms independently of face-scene readiness.
+  // Attack buttons remain disabled until the character can receive hit events.
   void loadHands();
   check();
   window.setInterval(check, 300);
