@@ -2,8 +2,8 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, meshopt } from '@gltf-transform/functions';
-import { MeshoptEncoder } from 'meshoptimizer';
+import { simplify, meshopt } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const input=path.resolve(process.argv[2]||'upstream/public/cincon-viewmodel/model-raw.glb');
 const output=path.resolve(process.argv[3]||'upstream/public/cincon-viewmodel/model.glb');
@@ -15,15 +15,17 @@ const io=new NodeIO()
 const document=await io.read(input);
 const before=await fs.stat(input);
 await document.transform(
-  dedup(),
-  meshopt({encoder:MeshoptEncoder,level:'high'})
+  simplify({simplifier:MeshoptSimplifier,ratio:0.42,error:0.002,lockBorder:true,cleanup:false}),
+  meshopt({encoder:MeshoptEncoder,level:'high',cleanup:false})
 );
 await io.write(output,document);
 const after=await fs.stat(output);
 const report=[
  'NATIVE_GLB_OPTIMIZATION=PASS',
  'SOURCE=SamG-Coder/nobody-native',
- 'SIMPLIFICATION=DISABLED_TO_PRESERVE_SKINNED_RIG',
+ 'SIMPLIFY_VERTEX_RATIO=0.42',
+ 'SIMPLIFY_ERROR=0.002',
+ 'CLEANUP=DISABLED_TO_PRESERVE_SKINS',
  'MESHOPT=high',
  'RAW_BYTES='+before.size,
  'FINAL_BYTES='+after.size,
