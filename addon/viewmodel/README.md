@@ -23,11 +23,11 @@ The rig is authored as a native-source fit to the measured geometry. The upstrea
 
 ## Material notes
 
-The upstream arm meshes carry spectral skin colour as vertex colours and geometric normals. The native GLB therefore does not pretend to contain image-based base-colour, normal or roughness maps. Its materials use the source vertex colours. The current exporter preserves source vertex colours, normals and UVs; per-vertex roughness/specular values are not yet represented as separate glTF attributes.
+The upstream arm meshes carry spectral skin colour as vertex colours and geometric normals. The native GLB therefore does not pretend to contain image-based base-colour, normal or roughness maps. The shirt is split into left and right sleeve panels, and each sleeve is skinned to the corresponding armature so the cloth follows shoulder and upper-arm motion. The torso is excluded from the first-person overlay. Its materials use the source vertex colours. The current exporter preserves source vertex colours, normals and UVs; per-vertex roughness/specular values are not yet represented as separate glTF attributes.
 
 ## Runtime status
 
-The native GLB conversion and skeleton are implemented in CI. Do not claim the model is active in the live game until the generated artifact has been consumed by the browser build, loaded by Three.js, and passed a visual test. Do not claim the finger deformations are visually accepted until the browser animation test has exercised them.
+The native GLB conversion, two armatures, independently weighted finger chains and skinned sleeve panels are implemented in CI. Do not claim the model is active in the live game until the generated artifact has been consumed by the browser build, loaded by Three.js, and passed a visual test. Do not claim the finger deformations are visually accepted until the browser animation test has exercised them.
 
 ## Acceptance criteria
 
