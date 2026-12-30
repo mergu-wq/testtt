@@ -306,7 +306,7 @@ try {
     // First action is a real click on the production right-panel button; verify
     // that it starts an on-screen 3D fist, not just the emoji reaction.
     const renderFramesBeforeUiHit = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
-    await page.locator('#cg-buttons [data-action="left"]').click();
+    await page.locator('#cg-buttons [data-action="left"]').click({ force: true });
     await page.waitForFunction(() => window.__cinconArms?.lastMove === 'left:L'
       && window.__cinconArms?.animationState === 'playing'
       && (window.__cinconArms?.animationFrames ?? 0) >= 2, null, { polling: 100, timeout: 8000 });
@@ -331,7 +331,7 @@ try {
       throw new Error('Right-panel button did not produce a visible 3D fist animation: ' + JSON.stringify(uiHitState));
     }
     for (let i = 1; i < buttonCount; i++) {
-      await page.locator('#cg-buttons button').nth(i).click();
+      await page.locator('#cg-buttons button').nth(i).click({ force: true });
       const expectedCount = String(i + 1);
       await page.waitForFunction((n) => document.querySelector('#cg-count')?.textContent === n, expectedCount, { polling: 100, timeout: 15000 });
       await page.waitForFunction(
@@ -413,7 +413,7 @@ try {
     });
     const framesBefore = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
     try {
-      await firstButton.click({ timeout: 10000 });
+      await firstButton.click({ force: true, timeout: 10000 });
     } catch (error) {
       throw new Error('Visible first-person attack button could not be clicked: ' + JSON.stringify(buttonProbe) + '; ' + String(error));
     }

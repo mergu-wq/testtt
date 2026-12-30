@@ -2,7 +2,7 @@ name: Cincon build and browser test
 
 on:
   push:
-    branches: [main, 'fix/**']
+    branches: [main, 'fix/**', 'feature/**']
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,8 @@ jobs:
         run: npm run typecheck --prefix upstream
       - name: Build original Nobody plus Cincon
         run: npm run build --prefix upstream
+      - name: Validate photorealistic viewmodel asset when present
+        run: node ci/validate-viewmodel-asset.mjs upstream
       - name: Verify Vercel deployment build
         run: |
           npm ci
@@ -57,5 +59,6 @@ jobs:
             upstream/cincon-browser-test.txt
             upstream/cincon-browser-smoke.png
             upstream/cincon-boxer-guard.png
+            upstream/cincon-viewmodel-validation.txt
           if-no-files-found: warn
           retention-days: 7

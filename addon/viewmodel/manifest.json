@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "status": "pending_asset_generation",
+  "asset": {
+    "sourcePath": "upstream/public/cincon-viewmodel/model.glb",
+    "runtimeUrl": "/cincon-viewmodel/model.glb",
+    "format": "glTF 2.0 binary",
+    "maxBytes": 15728640,
+    "targetTriangles": 50000,
+    "allowedTriangleRange": [
+      30000,
+      60000
+    ],
+    "minSkinJoints": 35,
+    "minSkinnedMeshes": 1,
+    "minMaterialSlots": 2,
+    "requiredMaps": [
+      "baseColor",
+      "normal"
+    ],
+    "recommendedMaps": [
+      "roughness"
+    ],
+    "separateMaterials": [
+      "skin",
+      "shirt"
+    ]
+  },
+  "visibleParts": [
+    "upper-chest",
+    "left-shoulder",
+    "right-shoulder",
+    "left-shirt-sleeve",
+    "right-shirt-sleeve",
+    "left-arm",
+    "right-arm",
+    "left-hand",
+    "right-hand"
+  ],
+  "excludedVisibleParts": [
+    "head",
+    "legs",
+    "weapons",
+    "gloves",
+    "watches",
+    "jewelry"
+  ],
+  "rig": {
+    "requiredSides": [
+      "left",
+      "right"
+    ],
+    "requiredSegments": [
+      "upperArm",
+      "forearm",
+      "hand"
+    ],
+    "minimumFingerJointsPerSide": 10,
+    "restPose": "A-pose; runtime builds boxer guard"
+  },
+  "textures": {
+    "targetResolution": "2k",
+    "preferredCompression": "KTX2",
+    "colorSpace": {
+      "baseColor": "srgb",
+      "normal": "linear",
+      "roughness": "linear",
+      "metallic": "linear"
+    }
+  },
+  "note": "This is a technical contract only. It is not a generated asset."
+}

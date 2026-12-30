@@ -1,0 +1,48 @@
+# Cincon photorealistic first-person viewmodel v2
+
+This folder defines the replacement asset contract. It does not replace or silently modify the currently working arms overlay.
+
+## Why v2 is a separate asset
+
+The current `cincon-arms` asset is extracted from the Sketchfab model "FPS AK-74m animations". Its only character mesh is an arm/hand mesh authored around a weapon-holding pose; its source material atlas is military fabric/glove artwork. Removing the rifle meshes does not turn that asset into bare human skin or add a short-sleeve shirt torso. V2 must use a purpose-made human asset.
+
+## Authoring route
+
+1. Generate a complete adult human in a neutral A-pose. Keep both arms separated from the torso and fingers naturally spaced. Use a plain short-sleeve cotton T-shirt, exposed natural skin from sleeve hem to fingertips, no gloves, no jewelry, no tattoos, no props.
+2. Produce a textured PBR mesh at 30k–60k triangles (target 50k) with 2K maps. Keep skin and shirt as separate material slots. Geometry must preserve individual fingers and the thumb web.
+3. Rig the full human first; automated humanoid riggers are more reliable with a complete figure than with a detached pair of arms. Then create a viewmodel export retaining the upper chest/shoulder/arms/hands and all required joints. Remove head/legs from visible geometry, not the armature hierarchy needed for deformation.
+4. In Blender, inspect both sides and the underside. Correct shoulder/elbow/wrist weights, finger hinges, normals, sleeve openings and any cloth intersections. Set the export rest pose to a neutral A-pose; the runtime builds the boxer guard from that pose.
+5. Export GLB 2.0 with embedded textures, skin weights, normals, tangents and separate skin/fabric materials. Compress textures to KTX2 where practical and geometry with Meshopt. Keep the finished asset under 15 MB; aim lower where visual quality permits.
+6. Place the final file at `public/cincon-viewmodel/model.glb` in the temporary upstream build. The runtime URL is `/cincon-viewmodel/model.glb`.
+
+## Required anatomy and rig
+
+The exported asset must contain one or more `SkinnedMesh` objects and a humanoid skin with at least 35 joints. It must expose independently controllable left/right upper-arm, forearm and hand joints, plus finger joints for both hands. The rig aliases supported by `rig.ts` include Mixamo-style names and common Blender names.
+
+The viewmodel must visibly contain:
+- partial upper chest and both shoulders;
+- two short-sleeve T-shirt sleeves with a real cloth hem;
+- natural human skin from both sleeve hems through the wrists and hands;
+- five separately modeled fingers and a thumb on each hand;
+- no weapon, glove, watch, jewelry or other prop.
+
+## Material contract
+
+- Skin and fabric must be separate materials. Name them with `skin`/ `flesh` and `shirt`/ `cloth`/ `fabric` tokens so the runtime can apply appropriate roughness without guessing.
+- Both materials need base-color maps. Skin and cloth should have normal maps; roughness maps are strongly preferred.
+- Skin: natural, non-orange/non-plastic skin tones; subtle pores and realistic roughness variation. Avoid exaggerated waxy subsurface scattering.
+- Shirt: matte cotton, fine weave, natural folds and a visible sleeve hem. Do not bake camouflage or a photographic image into the colour map.
+- Preserve sRGB for base colour and linear colour space for normal/roughness/metallic maps.
+
+## Runtime integration plan
+
+The current overlay remains the fallback while v2 is pending. Once a GLB passes `ci/validate-viewmodel-asset.mjs`, integrate `rig.ts` behind a feature switch, calibrate the view-space transform against the game camera, then transfer the boxer-guard IK and punch clips to the new rig. Do not switch the default asset until:
+- both arms and the shirt are visibly framed on desktop and mobile;
+- both fists hold a natural guard without reach fallbacks;
+- jab/cross animate the correct side and return smoothly;
+- hit callback timing remains within the existing 80 ms test tolerance;
+- no new page errors or material loading failures occur.
+
+## Current status
+
+`pending_asset_generation`. The 3D generation request was rejected before submission because the connected fal account has no credits. No new asset has been generated and no production asset has been committed.
