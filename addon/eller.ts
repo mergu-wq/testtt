@@ -208,7 +208,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     }
 
     // Keep the procedural prototype available only for explicit internal comparison.
-    if (!isV2 && new URLSearchParams(window.location.search).get('arms') !== 'fps') {
+    if (!isV2 && new URLSearchParams(window.location.search).get('arms') === 'procedural') {
       loadStage = 'build-experimental-procedural-arms';
       proceduralModel = createProceduralBoxingArms();
       model = proceduralModel.root;
