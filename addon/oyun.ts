@@ -86,7 +86,7 @@ function mount(api: NobodyApi): void {
   let ready = false;
   const syncButtons = (): void => {
     for (const button of Array.from(buttons.querySelectorAll('button'))) {
-      button.disabled = !hands || handsLoading || handsFailed || busy;
+      button.disabled = !hands || handsFailed || busy;
       button.setAttribute('aria-disabled', button.disabled ? 'true' : 'false');
     }
   };
