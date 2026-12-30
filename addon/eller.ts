@@ -142,7 +142,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:35;opacity:0;transition:opacity .25s ease';
   host.append(canvas);
-  window.__cinconArms = { state: 'loading', lastMove: '', model: 'Cincon procedural anatomy / preparing' };
+  window.__cinconArms = { state: 'loading', lastMove: '', model: 'FPS-Arms-3D / loading dedicated first-person arms' };
 
   let renderer: THREE.WebGLRenderer | undefined;
   let v2Model: CinconViewModelV2 | undefined;
@@ -205,6 +205,20 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       // The game needs two complete first-person arms, not a cropped full-body human.
       // Use the purpose-authored FPS arms mesh and its own camera, 85-joint rig and fingers.
       console.info('[CINCON_VIEWMODEL]', 'dedicated FPS-Arms-3D asset selected');
+    }
+
+    // Keep the procedural prototype available only for explicit internal comparison.
+    if (!isV2 && new URLSearchParams(window.location.search).get('arms') === 'procedural') {
+      loadStage = 'build-experimental-procedural-arms';
+      proceduralModel = createProceduralBoxingArms();
+      model = proceduralModel.root;
+      activeRig = proceduralModel.rig;
+      modelMode = 'procedural';
+      isV2 = true;
+      pixelRatioCap = 1.25;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      console.info('[CINCON_PROCEDURAL_ARMS]', 'opt-in prototype selected');
     }
 
     if (!isV2) {
