@@ -1,6 +1,6 @@
 # Cincon photorealistic first-person viewmodel v2
 
-This folder defines the replacement asset contract. It does not replace or silently modify the currently working arms overlay.
+This folder defines the replacement asset contract. The runtime now selects V2 automatically when a validated model is staged at its runtime URL; the currently working arms overlay remains the fallback.
 
 ## Why v2 is a separate asset
 
@@ -10,14 +10,14 @@ The current `cincon-arms` asset is extracted from the Sketchfab model "FPS AK-74
 
 1. Preferred generation route: Meshy 7.5 in full mode with PBR, A-pose, humanoid rigging and individual finger rigging enabled. This endpoint can return a textured `rigged_character_glb` in one request. Generate a complete adult human, not a detached pair of arms. Keep both arms separated from the torso and fingers naturally spaced. Use a plain short-sleeve cotton T-shirt and exposed natural skin from sleeve hem to fingertips.
 2. Remesh to approximately 50k triangles (acceptable 20k–120k) with 2K PBR maps. Prefer separate skin and shirt material slots. If the generator merges the surfaces into one material, keep a working roughness map and verify the skin/fabric distinction visually before acceptance. Geometry must preserve individual fingers and the thumb web.
-3. Request humanoid rigging and individual finger joints in the same Meshy 7.5 job. Automated humanoid riggers are more reliable with a complete figure than with a detached pair of arms. Then create a viewmodel export retaining the upper chest/shoulder/arms/hands and all required joints. Remove head/legs from visible geometry, not the armature hierarchy needed for deformation. If finger rigging is missing, do not accept the asset; use a separate rigging/Blender repair stage. Keep the chest and shoulder geometry continuous with both sleeves.
+3. Request humanoid rigging and individual finger joints in the same Meshy 7.5 job. Automated humanoid riggers are more reliable with a complete figure than with a detached pair of arms. Keep the complete body and full armature in the generated file. The V2 runtime automatically filters rendered triangles by skin weights, keeping the chest/spine, shoulders, arms, forearms, hands and fingers while excluding head/neck/hips/legs; the full skeleton remains intact for deformation. Use standard Mixamo names and valid skin weights. The crop has a regression test in CI. If finger rigging is missing or the filtered mesh has no chest/arm triangles, do not accept the asset; repair it in Blender.
 4. In Blender, inspect both sides and the underside. Correct shoulder/elbow/wrist weights, finger hinges, normals, sleeve openings and any cloth intersections. Set the export rest pose to a neutral A-pose; the runtime builds the boxer guard from that pose.
 5. Export GLB 2.0 with embedded textures, skin weights, normals and tangents. Prefer separate skin/fabric materials; if the generator uses one material, its roughness map must visibly distinguish skin from cotton. Compress textures to KTX2 where practical and geometry with Meshopt. Keep the finished asset under 15 MB; aim lower where visual quality permits.
 6. Place the final file at `addon/viewmodel/assets/model.glb` in this repository. `ci/apply-addon.mjs` copies it into `upstream/public/cincon-viewmodel/model.glb`; the runtime URL is `/cincon-viewmodel/model.glb`.
 
 ## Required anatomy and rig
 
-The exported asset must contain one or more `SkinnedMesh` objects and a humanoid skin with at least 35 joints. It must expose independently controllable left/right upper-arm, forearm and hand joints, plus finger joints for both hands. The rig aliases supported by `rig.ts` include Mixamo-style names and common Blender names.
+The exported asset must contain one or more `SkinnedMesh` objects and a humanoid skin with at least 35 joints. It must expose independently controllable left/right upper-arm, forearm and hand joints, plus at least 10 identifiable finger joints per hand. Include a named spine/chest joint so the runtime can crop the first-person body. The rig aliases supported by `rig.ts` include Mixamo-style names and common Blender names.
 
 The viewmodel must visibly contain:
 - partial upper chest and both shoulders;
@@ -43,9 +43,9 @@ The viewmodel must visibly contain:
 - Do not request the model's generic walk/run animations for gameplay; the project will author the boxer guard, jab and cross after the rig is inspected.
 - The exact saved prompt and request settings are in `generation-prompt.txt` and `generation-request.json`.
 
-## Runtime integration plan
+## Runtime integration and acceptance
 
-The current overlay remains the fallback while v2 is pending. Once a GLB passes `ci/validate-viewmodel-asset.mjs`, integrate `rig.ts` behind a feature switch, calibrate the view-space transform against the game camera, then transfer the boxer-guard IK and punch clips to the new rig. Do not switch the default asset until:
+The runtime integration is now implemented. When `/cincon-viewmodel/model.glb` is present, `eller.ts` loads the GLB through `rig.ts`, crops rendered geometry from skin weights, maps the Mixamo arm/forearm/hand/finger joints into the existing boxer-guard IK and CMU punch controller, and preserves the legacy model as a fallback if the V2 load fails. The model must still pass `ci/validate-viewmodel-asset.mjs` and visual review. Do not accept the new default asset until:
 - both arms and the shirt are visibly framed on desktop and mobile;
 - both fists hold a natural guard without reach fallbacks;
 - jab/cross animate the correct side and return smoothly;
@@ -54,10 +54,10 @@ The current overlay remains the fallback while v2 is pending. Once a GLB passes 
 
 ## Current status
 
-`pending_asset_generation`. A previous Hunyuan generation attempt was blocked before submission by the connected fal account's existing balance limit. The selected Meshy 7.5 one-step rigged-GLB request is prepared but has not been submitted. No new asset has been generated and no production asset has been committed.
+`pending_asset_generation`. The V2 loader, Mixamo-to-boxing rig adapter, automatic upper-body crop and synthetic crop regression test are committed. The previous Hunyuan request was blocked before submission and the selected Meshy 7.5 one-step rigged-GLB request remains prepared but unsubmitted because the connected fal account is balance-blocked. No new asset has been generated and no photorealistic model has been visually verified.
 
 ## Guardrails
 
-- The v2 module is copied into the temporary source tree for TypeScript checking, but it is not imported into the live game yet.
+- The V2 runtime is activated only when the GLB is actually staged at the same-origin runtime URL; absent or rejected assets leave the legacy overlay active.
 - The current military FPS arms asset stays as a temporary fallback; do not rename it or report it as photorealistic skin/shirt.
-- The v2 GLB is staged only when `addon/viewmodel/assets/model.glb` exists locally in the repository.
+- The V2 GLB is staged only when `addon/viewmodel/assets/model.glb` exists in the repository.
