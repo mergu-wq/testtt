@@ -366,7 +366,37 @@ try {
       muscleDelta
     });
   } else {
-    integrationResult += ' (phase=' + phase + ', WebGPU=' + (gpu ? 'available' : 'unavailable') + ')';
+    // Even when the face renderer is still in silhouette/loading, the player's 3D
+    // hands and first-person strike animation must remain fully playable.
+    const firstButton = page.locator('#cg-buttons [data-action="left"]');
+    if (await firstButton.isDisabled()) {
+      throw new Error('3D boxing button stayed disabled while the independent hand rig was ready. Status=' +
+        await page.locator('#cg-status').textContent());
+    }
+    const framesBefore = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
+    await firstButton.click();
+    await page.waitForFunction(() =>
+      window.__cinconArms?.lastMove === 'left:L' &&
+      window.__cinconArms?.animationState === 'playing' &&
+      (window.__cinconArms?.animationFrames ?? 0) >= 2,
+      null, { polling: 100, timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector('#cg-count')?.textContent === '1',
+      null, { polling: 100, timeout: 8000 });
+    uiHitState = await page.evaluate(() => ({
+      lastMove: window.__cinconArms?.lastMove ?? '',
+      animationState: window.__cinconArms?.animationState ?? 'unknown',
+      renderFrames: window.__cinconArms?.renderFrames ?? 0,
+      opacity: document.querySelector('#cincon-arms-canvas') instanceof HTMLCanvasElement
+        ? getComputedStyle(document.querySelector('#cincon-arms-canvas')).opacity
+        : 'missing',
+      counter: document.querySelector('#cg-count')?.textContent ?? 'missing'
+    }));
+    if (uiHitState.opacity !== '1' || uiHitState.animationState !== 'playing' ||
+        uiHitState.renderFrames <= framesBefore || uiHitState.counter !== '1') {
+      throw new Error('3D first-person strike did not play while face was loading: ' + JSON.stringify(uiHitState));
+    }
+    integrationResult = 'PASS: visible first-person UI strike plays independently; face integration skipped because phase=' +
+      phase + ', WebGPU=' + (gpu ? 'available' : 'unavailable');
   }
 
   const renderedFrameCount = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
