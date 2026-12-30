@@ -101,14 +101,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build g++ libvulkan-dev glslc spirv-tools
+      - name: Install glTF optimization dependencies
+        run: npm install --no-save --no-package-lock @gltf-transform/core@4.1.1 @gltf-transform/extensions@4.1.1 @gltf-transform/functions@4.1.1 meshoptimizer
       - name: Build original anatomical arms and tailored shirt
         run: node ci/build-native-viewmodel.mjs upstream
       - name: Validate native geometry export
         run: node ci/validate-native-viewmodel.mjs upstream/out/CinconViewModel.nobody
-      - name: Convert native anatomy to skinned GLB
-        run: node ci/native-to-glb.mjs upstream/out/CinconViewModel.nobody upstream/public/cincon-viewmodel/model.glb
-      - name: Validate GLB structure and finger skinning
-        run: node ci/validate-native-glb.mjs upstream/public/cincon-viewmodel/model.glb
+      - name: Convert source anatomy to skinned GLB
+        run: node ci/native-to-glb.mjs upstream/out/CinconViewModel.nobody upstream/public/cincon-viewmodel/model-raw.glb
+      - name: Validate source GLB and all finger weights
+        run: node ci/validate-native-glb.mjs upstream/public/cincon-viewmodel/model-raw.glb
+      - name: Simplify and meshopt-compress native GLB
+        run: node ci/optimize-native-glb.mjs upstream/public/cincon-viewmodel/model-raw.glb upstream/public/cincon-viewmodel/model.glb
+      - name: Validate optimized GLB and armatures
+        run: node ci/validate-optimized-native-glb.mjs upstream/public/cincon-viewmodel/model.glb
       - name: Upload native source geometry and skinned GLB
         uses: actions/upload-artifact@v7
         with:
