@@ -174,27 +174,27 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     let model: THREE.Group = new THREE.Group();
     let isV2 = false;
     const v2Url = new URL('cincon-viewmodel/model.glb', window.location.href).href;
-    const experimentalFullBody = new URLSearchParams(window.location.search).get('viewmodel') === 'fullbody';
-    loadStage = 'select-dedicated-first-person-fps-arms';
-    if (experimentalFullBody) {
-      loadStage = 'probe-experimental-full-body-viewmodel';
+    const useNativeSourceViewModel = new URLSearchParams(window.location.search).get('viewmodel') !== 'legacy';
+    loadStage = 'select-native-source-first-person-viewmodel';
+    if (useNativeSourceViewModel) {
+      loadStage = 'probe-native-source-glb';
       try {
         const probe = await fetch(v2Url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
         const probeType = (probe.headers.get('content-type') ?? '').toLowerCase();
         const hasBinaryModel = probe.ok && !probeType.includes('text/html');
         if (hasBinaryModel) {
-          loadStage = 'load-experimental-full-body-viewmodel';
+          loadStage = 'load-native-source-skinned-glb';
           v2Model = await loadCinconViewModelV2({ url: v2Url });
           model = v2Model.root;
           activeRig = v2Model.rig;
           modelMode = 'v2';
           isV2 = true;
-          console.warn('[CINCON_VIEWMODEL_V2]', 'experimental full-body overlay explicitly enabled');
+          console.info('[CINCON_NATIVE_VIEWMODEL]', 'Nobody Native arms, shirt sleeves and finger skeleton loaded');
         } else {
-          console.warn('[CINCON_VIEWMODEL_V2]', 'experimental asset unavailable; using dedicated FPS arms', probe.status);
+          throw new Error('Native-source GLB is not available at ' + v2Url + ' (HTTP ' + probe.status + ').');
         }
       } catch (error) {
-        console.warn('[CINCON_VIEWMODEL_V2]', 'experimental full-body asset rejected; using dedicated FPS arms', error);
+        console.error('[CINCON_NATIVE_VIEWMODEL]', 'Native-source GLB rejected; falling back to legacy FPS arms', error);
         v2Model?.dispose();
         v2Model = undefined;
         activeRig = undefined;
@@ -204,7 +204,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     } else {
       // The game needs two complete first-person arms, not a cropped full-body human.
       // Use the purpose-authored FPS arms mesh and its own camera, 85-joint rig and fingers.
-      console.info('[CINCON_VIEWMODEL]', 'dedicated FPS-Arms-3D asset selected');
+      console.info('[CINCON_VIEWMODEL]', 'legacy FPS-Arms-3D explicitly selected');
     }
 
     // Keep the procedural prototype available only for explicit internal comparison.
@@ -1129,7 +1129,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         target.dispose();
       }
     };
-    window.__cinconArms = { state: 'ready', lastMove: '', model: modelMode === 'procedural' ? 'Cincon anatomical bare-skin arms, Galatasaray cotton sleeves and rigged fists' : modelMode === 'v2' ? 'Cincon photorealistic human viewmodel v2' : 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: { ...cameraDebug, assetVersion: modelMode === 'procedural' ? 3 : isV2 ? 2 : 1, modelMode, crop: v2Model?.crop ?? null }, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: modelMode === 'procedural' ? 'Cincon anatomical procedural test arms' : modelMode === 'v2' ? 'Nobody Native anatomical arms, skinned shirt sleeves and articulated fingers' : 'FPS-Arms-3D legacy fallback', debug: { ...cameraDebug, assetVersion: modelMode === 'procedural' ? 3 : isV2 ? 4 : 1, nativeSource: modelMode === 'v2', rigFingerJoints: activeRig ? { left: activeRig.leftFingerJoints.length, right: activeRig.rightFingerJoints.length } : null, modelMode, crop: v2Model?.crop ?? null }, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
 
     return {
       state: 'ready',
