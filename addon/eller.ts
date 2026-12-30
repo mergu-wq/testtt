@@ -380,7 +380,6 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         fingersR: getFingerBones(model, 'R')
       };
     }
-    };
     const controlled: THREE.Object3D[] = [bones.upperL,bones.foreL,bones.upperR,bones.foreR,bones.handL,bones.handR,...bones.fingersL,...bones.fingersR];
     const basePose: BasePose = new Map(controlled.map((bone) => [bone, bone.quaternion.clone()]));
     const frameQ = [new THREE.Quaternion(),new THREE.Quaternion(),new THREE.Quaternion(),new THREE.Quaternion()];
