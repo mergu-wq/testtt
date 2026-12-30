@@ -58,10 +58,6 @@ try {
   console.log('Photorealistic viewmodel v2 is not bundled yet; legacy arms remain active.');
 }
 
-  const contents = await fs.readFile(path.join('addon', asset), 'utf8');
-  await fs.writeFile(path.join(root, 'src/cincon', asset), contents, 'utf8');
-}
-
 // Three.js is used only by the transparent first-person arms overlay.
 // Regenerate the upstream lockfile so both GitHub Actions and Vercel can use npm ci.
 const packageJson = JSON.parse(await read('package.json'));

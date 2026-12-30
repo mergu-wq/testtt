@@ -71,8 +71,8 @@ function resolveRig(root: THREE.Object3D): CinconHumanoidRig {
     hand: resolveBone(bones, BONE_ALIASES[value].hand)
   });
   const fingerPattern = (side: CinconRigSide): RegExp => side === 'left'
-    ? /(lefthand|handl).*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*(left|handl)/i
-    : /(righthand|handr).*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*(right|handr)/i;
+    ? /(lefthand|handl).*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*(left|handl|l$)/i
+    : /(righthand|handr).*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*(right|handr|r$)/i;
   const names = (bone: THREE.Bone): string => compactName(bone.name);
   const leftHand = side('left').hand;
   const rightHand = side('right').hand;

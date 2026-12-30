@@ -79,14 +79,14 @@ const missing = [];
 for (const [label, aliases] of [
   ['left upper arm', ['leftarm', 'upperarml', 'arml']],
   ['right upper arm', ['rightarm', 'upperarmr', 'armr']],
-  ['left forearm', ['leftforearm', 'leftforearm', 'forearml']],
+  ['left forearm', ['leftforearm', 'forearml']],
   ['right forearm', ['rightforearm', 'forearmr']],
   ['left hand', ['lefthand', 'handl']],
   ['right hand', ['righthand', 'handr']]
 ]) if (!containsAny(aliases)) missing.push(label);
 
-const leftFingerNames = names.filter((name) => /lefthand.*(thumb|index|middle|ring|pinky|little|finger)|handl.*(thumb|index|middle|ring|pinky|little|finger)/i.test(name));
-const rightFingerNames = names.filter((name) => /righthand.*(thumb|index|middle|ring|pinky|little|finger)|handr.*(thumb|index|middle|ring|pinky|little|finger)/i.test(name));
+const leftFingerNames = names.filter((name) => /lefthand.*(thumb|index|middle|ring|pinky|little|finger)|handl.*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*l$/i.test(name));
+const rightFingerNames = names.filter((name) => /righthand.*(thumb|index|middle|ring|pinky|little|finger)|handr.*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*r$/i.test(name));
 const fingerNames = [...new Set([...leftFingerNames, ...rightFingerNames])];
 const namedMaterials = materials.map((material) => ({
   name: String(material.name ?? '').toLowerCase(),
