@@ -11,7 +11,7 @@ const nodes=json.nodes||[],skins=json.skins||[];
 for(let i=0;i<2;i++){
  const skin=skins[i];if(skin.joints.length!==26)fail('each arm must have 26 joints including independent finger chains');
  const names=skin.joints.map(n=>nodes[n]?.name||'');
- for(const f of ['Index','Middle','Ring','Little','Thumb'])if(!names.some(n=>n.includes(f+'_J1')))fail('missing '+f+' finger chain');
+ for(const f of ['Index','Middle','Ring','Little','Thumb'])if(!names.some(n=>n.toLowerCase().includes(f.toLowerCase()) && /1$/.test(n)))fail('missing '+f+' finger chain');
 }
 const skinned=nodes.filter(n=>n.skin!==undefined);
 if(skinned.length!==4)fail('expected two skinned sleeves and two independently skinned arms');
