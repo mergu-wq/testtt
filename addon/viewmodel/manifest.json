@@ -1,46 +1,46 @@
 {
-  "schemaVersion": 2,
-  "status": "native_source_geometry_export_in_ci",
+  "schemaVersion": 3,
+  "status": "native_geometry_glb_and_armature_export_in_ci",
   "source": {
     "repository": "SamG-Coder/nobody-native",
     "ref": "main",
-    "files": [
-      "native/body/arms.cpp",
-      "native/body/shirt.cpp",
-      "native/body/assembly.cpp"
-    ],
+    "files": ["native/body/arms.cpp", "native/body/shirt.cpp", "native/body/assembly.cpp"],
     "nativeOutput": "upstream/out/CinconViewModel.nobody",
-    "exporter": "ci/native-viewmodel-export.cpp"
+    "exporter": "ci/native-viewmodel-export.cpp",
+    "glbExporter": "ci/native-to-glb.mjs",
+    "glbValidator": "ci/validate-native-glb.mjs"
   },
   "asset": {
     "sourcePath": "addon/viewmodel/assets/model.glb",
     "runtimeUrl": "/cincon-viewmodel/model.glb",
     "format": "glTF 2.0 binary",
-    "stagedPath": "upstream/public/cincon-viewmodel/model.glb",
+    "ciOutput": "upstream/public/cincon-viewmodel/model.glb",
     "maxBytes": 15728640,
-    "targetTriangles": 50000,
-    "allowedTriangleRange": [10000, 120000],
-    "minSkinJoints": 35,
-    "minSkinnedMeshes": 1,
-    "requiredMaps": ["baseColor", "normal", "roughness"]
-  },
-  "nativeStage": {
-    "meshCount": 3,
-    "meshOrder": ["tailored-shirt-with-sleeves", "left-anatomical-arm-and-hand", "right-anatomical-arm-and-hand"],
-    "nativeFormat": "NOBODY01",
-    "rigged": false,
-    "glbConverted": false,
-    "runtimeEnabled": false
+    "nativeMeshes": 3,
+    "skinnedArmMeshes": 2,
+    "jointsPerArm": 26,
+    "fingerChainsPerArm": 5,
+    "sourceVertexColours": true,
+    "sourceNormals": true,
+    "sourceUvs": true,
+    "imageTextureMaps": false
   },
   "rig": {
-    "requiredSides": ["left", "right"],
-    "requiredSegments": ["shoulder", "upperArm", "forearm", "wrist", "hand"],
-    "minimumFingerJointsPerSide": 10,
-    "restPose": "upstream native pose; boxing guard authored after joint mapping"
+    "sides": ["left", "right"],
+    "armSegments": ["shoulder", "upperArm", "elbow", "forearm", "wrist", "hand"],
+    "fingerChains": ["thumb", "index", "middle", "ring", "little"],
+    "independentHands": true
+  },
+  "runtime": {
+    "glbConversionInCi": true,
+    "armatureInGlb": true,
+    "threeJsLoaderCompatible": true,
+    "liveGameEnabled": false,
+    "visualAcceptance": "pending"
   },
   "guardrails": [
-    "Do not use fal, Meshy or generated character assets for this native-source route.",
-    "Do not activate a non-rigged export in the game.",
-    "Do not call the model photorealistic or game-ready until a browser render is visually accepted."
+    "Do not use fal, Meshy, Rocketbox or third-party human models for this native-source route.",
+    "Do not describe the model as visually accepted until Chromium screenshots and animation tests pass.",
+    "Do not enable an artifact in production until the build consumes the exact CI-generated GLB."
   ]
 }
