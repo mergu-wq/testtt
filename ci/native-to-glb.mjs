@@ -13,7 +13,7 @@ function add(raw,target){let pad=(4-bl%4)%4;if(pad){chunks.push(Buffer.alloc(pad
 function ac(raw,ct,type,count,target,min,max){let v=add(raw,target);acc.push({bufferView:v,componentType:ct,type,count,...(min?{min}:{}),...(max?{max}:{})});return acc.length-1;}
 const F=a=>Float32Array.from(a),U=a=>Uint32Array.from(a),S=a=>Uint16Array.from(a);
 const glMeshes=[],nodes=[{name:'Native tailored shirt and integrated sleeves'}],skins=[],roots=[0];
-const mats=[{name:'Native shirt fabric',pbrMetallicRoughness:{baseColorFactor:[.8,.025,.07,1],metallicFactor:0,roughnessFactor:.72},doubleSided:true},{name:'Native spectral skin',pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],metallicFactor:0,roughnessFactor:.62},doubleSided:true}];
+const mats=[{name:'Native shirt fabric',pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],metallicFactor:0,roughnessFactor:.72},doubleSided:true},{name:'Native spectral skin',pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],metallicFactor:0,roughnessFactor:.62},doubleSided:true}];
 function meshOut(m,name,skin,js,ws){let ps=m.vs.map(v=>v.p),ns=m.vs.map(v=>v.n),uv=m.vs.map(v=>v.uv),cs=m.vs.map(v=>[...v.c,1]);let lo=[0,1,2].map(k=>Math.min(...ps.map(v=>v[k]))),hi=[0,1,2].map(k=>Math.max(...ps.map(v=>v[k])));
 let a={POSITION:ac(F(ps.flat()),5126,'VEC3',ps.length,34962,lo,hi),NORMAL:ac(F(ns.flat()),5126,'VEC3',ns.length,34962),TEXCOORD_0:ac(F(uv.flat()),5126,'VEC2',uv.length,34962),COLOR_0:ac(F(cs.flat()),5126,'VEC4',cs.length,34962)};
 if(js){a.JOINTS_0=ac(S(js.flat()),5123,'VEC4',js.length,34962);a.WEIGHTS_0=ac(F(ws.flat()),5126,'VEC4',ws.length,34962);}
@@ -22,9 +22,9 @@ let ni=nodes.push({name,mesh:mi,...(skin!==null?{skin}:{})})-1;return ni;}
 meshOut(meshes[0],'Native shirt',null,null,null);
 function segdist(p,a,c){let d=c.map((v,i)=>v-a[i]),q=p.map((v,i)=>v-a[i]),t=Math.max(0,Math.min(1,q.reduce((s,v,i)=>s+v*d[i],0)/(d.reduce((s,v)=>s+v*v,0)||1)));return Math.hypot(...p.map((v,i)=>v-a[i]-t*d[i]));}
 function rigFor(side){let s=side===0?1:-1,arr=[];function push(name,parent,pos){arr.push({name,parent,pos});return arr.length-1;}
-push((side?'R':'L')+'_Root',-1,[0,0,0]);push((side?'R':'L')+'_Shoulder',0,[s*.185,-.17,-.035]);push((side?'R':'L')+'_UpperArm',1,[s*.218,-.35,-.025]);push((side?'R':'L')+'_Elbow',2,[s*.232,-.515,-.02]);push((side?'R':'L')+'_Forearm',3,[s*.25,-.68,.005]);push((side?'R':'L')+'_Wrist',4,[s*.258,-.78,.03]);push((side?'R':'L')+'_Palm',5,[s*.258,-.835,.03]);
+const prefix=side?'Right':'Left';push(prefix+'Root',-1,[0,0,0]);push(prefix+'Shoulder',0,[s*.185,-.17,-.035]);push(prefix+'Arm',1,[s*.218,-.35,-.025]);push(prefix+'Elbow',2,[s*.232,-.515,-.02]);push(prefix+'ForeArm',3,[s*.25,-.68,.005]);push(prefix+'Wrist',4,[s*.258,-.78,.03]);push(prefix+'Hand',5,[s*.258,-.835,.03]);
 const z=[-.031,-.0105,.0105,.032,.055],drop=[.888,.897,.899,.895,.87],len=[.075,.088,.094,.087,.07];
-for(let f=0;f<5;f++){let par=6,n=f===4?3:4;for(let k=1;k<=n;k++){let t=k/n;par=push((side?'R':'L')+'_'+['Index','Middle','Ring','Little','Thumb'][f]+'_J'+k,par,[s*(.258+(f===4?-.025*t:0)),-drop[f]-len[f]*t,z[f]+(f===4?.018*t:0)]);}}
+for(let f=0;f<5;f++){let par=6,n=f===4?3:4;for(let k=1;k<=n;k++){let t=k/n;par=push((side?'Right':'Left')+'Hand'+['Index','Middle','Ring','Little','Thumb'][f]+k,par,[s*(.258+(f===4?-.025*t:0)),-drop[f]-len[f]*t,z[f]+(f===4?.018*t:0)]);}}
 return arr;}
 for(let side=0;side<2;side++){let r=rigFor(side),jn=[];
 for(let i=0;i<r.length;i++){let x=r[i],local=x.parent<0?x.pos:x.pos.map((v,k)=>v-r[x.parent].pos[k]);let ni=nodes.push({name:x.name,translation:local})-1;jn.push(ni);if(x.parent>=0){nodes[jn[x.parent]].children??=[];nodes[jn[x.parent]].children.push(ni);}}
