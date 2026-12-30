@@ -263,7 +263,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     model.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.visible = true;
+      // Preserve the fitted outfit selection made by the V2 GLB loader.
+      // Legacy and procedural models still need their meshes enabled here.
+      if (!isV2) mesh.visible = true;
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const material of materials) {
         const mat = material as THREE.MeshStandardMaterial;
@@ -340,7 +342,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     } else {
       model.traverse((object) => {
         const mesh = object as THREE.Mesh;
-        if (!mesh.isMesh) return;
+        if (!mesh.isMesh || !mesh.visible) return;
         const world = new THREE.Box3().setFromObject(mesh);
         meshSummary.push({
           name: mesh.name,

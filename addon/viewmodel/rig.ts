@@ -249,6 +249,8 @@ function configurePbr(root: THREE.Object3D): { meshCount: number; triangleCount:
  */
 function applyFirstPersonTeeOutfit(root: THREE.Object3D): void {
   const visibility = new Map<string, boolean>([
+    ['Body', false],
+    ['Hair', false],
     ['Outfit_original', false],
     ['Skin_original', false],
     ['Outfit_formal', false],
