@@ -757,9 +757,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       model.updateMatrixWorld(true);
       if (modelMode === 'v2' || modelMode === 'legacy' || modelMode === 'procedural') {
         const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
-        // Rocketbox: +X; FPS-Arms: +Y; procedural hand: -Y from wrist to knuckles.
+        // Native Nobody arm cage and procedural hand extend along local -Y from wrist to knuckles.
         const localFingerAxis = modelMode === 'v2'
-          ? new THREE.Vector3(1, 0, 0)
+          ? new THREE.Vector3(0, -1, 0)
           : modelMode === 'procedural'
             ? new THREE.Vector3(0, -1, 0)
             : new THREE.Vector3(0, 1, 0);
@@ -809,7 +809,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
           THREE.MathUtils.radToDeg(shoulder.clone().sub(elbow).angleTo(wrist.clone().sub(elbow)));
         const fistAlignment = (hand: THREE.Bone, elbow: THREE.Vector3, wrist: THREE.Vector3): number => {
           const localFingerAxis = modelMode === 'v2'
-            ? new THREE.Vector3(1, 0, 0)
+            ? new THREE.Vector3(0, -1, 0)
             : modelMode === 'procedural'
               ? new THREE.Vector3(0, -1, 0)
               : new THREE.Vector3(0, 1, 0);
