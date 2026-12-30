@@ -375,8 +375,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
           Math.abs(relative.dot(up)) / tanV - depth
         );
       }
-      const cameraDistance = Math.max(modelMode === 'v2' ? 1.05 : 1.9, requiredDistance * 1.18 + 0.12);
-      const lookTarget = armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
+      const lookTarget = modelMode === 'v2'
+        // Raise the view target above the player's shoulders: the hands and forearms
+        // then sit in the lower foreground instead of floating over the opponent's face.
+        ? armsCenter.clone().addScaledVector(up, Math.max(0.28, Math.min(0.36, armsSize.y * 0.65)))
+        : armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
+      const cameraDistance = Math.max(modelMode === 'v2' ? 0.72 : 1.9, requiredDistance * (modelMode === 'v2' ? 1.10 : 1.18) + (modelMode === 'v2' ? 0.06 : 0.12));
       camera.position.copy(lookTarget).addScaledVector(forward, -cameraDistance);
       camera.lookAt(lookTarget);
       camera.updateProjectionMatrix();
@@ -488,15 +492,20 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const motionDeltas = [deltaL, deltaElL, deltaR, deltaElR];
     const fingerFlexL = new THREE.Vector3(0, 0, 1);
     const fingerFlexR = new THREE.Vector3(0, 0, -1);
+    // Rocketbox/Mixamo finger bones on both sides use the same local +Z flex axis.
+    // The mirrored -Z axis opened the right fist instead of closing it.
+    const mixamoFingerFlex = new THREE.Vector3(0, 0, 1);
+    const mixamoThumbFlex = new THREE.Vector3(0, 0, 1);
     const thumbFlex = new THREE.Vector3(0, 1, 0);
     // The previous values barely flexed the fingers (the fists looked like open grips).
     // These joint angles create a compact boxing fist while leaving a natural knuckle arc.
-    const fingerCurl = [0.42, 0.82, 0.78, 0.62];
-    const thumbCurl = [0.40, 0.58, 0.46];
+    const fingerCurl = [0.58, 1.02, 0.94, 0.76];
+    const thumbCurl = [0.48, 0.72, 0.58];
     const guardFistCurl = 0.98;
     const applyFingerPose = (side: CinconHandSide, amount: number): void => {
       const list = side === 'L' ? bones.fingersL : bones.fingersR;
-      const fingerAxis = side === 'L' ? fingerFlexL : fingerFlexR;
+      const fingerAxis = modelMode === 'v2' ? mixamoFingerFlex : side === 'L' ? fingerFlexL : fingerFlexR;
+      const thumbAxis = modelMode === 'v2' ? mixamoThumbFlex : thumbFlex;
       for (let i = 0; i < list.length; i++) {
         const base = basePose.get(list[i]);
         if (!base) continue;
@@ -508,7 +517,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         const segment = isV2 && levelMatch
           ? THREE.MathUtils.clamp(Number(levelMatch[1]) - 1, 0, (isThumb ? thumbCurl : fingerCurl).length - 1)
           : isThumb ? i - 16 : i % 4;
-        const axis = isThumb ? thumbFlex : fingerAxis;
+        const axis = isThumb ? thumbAxis : fingerAxis;
         const flexValues = isThumb ? thumbCurl : fingerCurl;
         const flex = flexValues[Math.min(segment, flexValues.length - 1)];
         list[i].quaternion.copy(base).multiply(tmp.setFromAxisAngle(axis, flex * amount));

@@ -88,8 +88,10 @@ function resolveRig(root: THREE.Object3D): CinconHumanoidRig {
   return { left: { ...side('left'), hand: leftHand }, right: { ...side('right'), hand: rightHand }, leftFingerJoints, rightFingerJoints };
 }
 
-const KEEP_UPPER_BODY = /(?:spine|chest|shoulder|clavicle|arm|forearm|hand|thumb|index|middle|ring|pinky|little|finger)/i;
-const DROP_BODY = /(?:head|neck|hips|upleg|thigh|leg|foot|toe|shoe|hair|eye|teeth)/i;
+// The first-person overlay must never render the character's chest, neck or head.
+// Only shoulder caps, upper arms, forearms, hands and their individual digits survive.
+const KEEP_FIRST_PERSON_ARMS = /^(?:left|right)(?:shoulder|arm|forearm|hand(?:thumb|index|middle|ring|pinky|little|finger)?\\d*)$/i;
+const DROP_BODY = /(?:head|neck|hips|spine|chest|upleg|thigh|leg|foot|toe|shoe|hair|eye|teeth)/i;
 
 function attributeComponent(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, vertex: number, component: number): number {
   switch (component) {
@@ -102,11 +104,11 @@ function attributeComponent(attribute: THREE.BufferAttribute | THREE.Interleaved
 }
 
 /**
- * Keep only triangles influenced by the chest/shoulder/arm/hand chain.
- * Meshy emits a complete rigged human; this creates a true FPS upper-body
- * geometry while retaining the original skin skeleton and vertex weights.
+ * Keep only triangles influenced by the left/right shoulder and arm chains.
+ * The opponent remains the background target; no player torso is rendered in
+ * this transparent overlay. The original skin skeleton and weights remain intact.
  */
-export function cropCinconViewModelToUpperBody(root: THREE.Object3D): { keptTriangles: number; removedTriangles: number } {
+export function cropCinconViewModelToArms(root: THREE.Object3D): { keptTriangles: number; removedTriangles: number } {
   let keptTriangles = 0;
   let removedTriangles = 0;
   let processedMeshes = 0;
@@ -131,7 +133,7 @@ export function cropCinconViewModelToUpperBody(root: THREE.Object3D): { keptTria
 
     const allowedJoint = mesh.skeleton.bones.map((bone) => {
       const name = compactName(bone.name);
-      return KEEP_UPPER_BODY.test(name) && !DROP_BODY.test(name);
+      return KEEP_FIRST_PERSON_ARMS.test(name) && !DROP_BODY.test(name);
     });
     if (!allowedJoint.some(Boolean)) {
       mesh.visible = false;
@@ -202,7 +204,7 @@ export function cropCinconViewModelToUpperBody(root: THREE.Object3D): { keptTria
   });
 
   if (!processedMeshes || !keptTriangles) {
-    throw new Error('Upper-body crop found no chest/shoulder/arm triangles. Check the humanoid bone names and skin weights.');
+    throw new Error('First-person arm crop found no shoulder/arm/hand triangles. Check Mixamo bone names and skin weights.');
   }
   return { keptTriangles, removedTriangles };
 }
@@ -213,6 +215,7 @@ function configurePbr(root: THREE.Object3D): { meshCount: number; triangleCount:
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh) return;
+    if (!mesh.visible) return;
     meshCount++;
     const position = mesh.geometry.getAttribute('position');
     if (position) triangleCount += mesh.geometry.index
@@ -323,7 +326,7 @@ export async function loadCinconViewModelV2(
   }
 
   applyFirstPersonTeeOutfit(root);
-  const crop = cropCinconViewModelToUpperBody(root);
+  const crop = cropCinconViewModelToArms(root);
   const rig = resolveRig(root);
   const quality = configurePbr(root);
   if (options.parent) options.parent.add(root);

@@ -62,9 +62,16 @@ try {
   // and the short-sleeve tee. The older procedural fallback is a merged mesh.
   const geometryPass = isProcedural
     ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 14000 && skeletonJoints >= 35
-    : armsMeshes.length >= 2 && armsMeshes.length <= 3 && totalVertices >= 1500 && totalTriangles >= 2500 && skeletonJoints >= 80;
+    : armsMeshes.length >= 2 && armsMeshes.length <= 2 && totalVertices >= 1500 && totalTriangles >= 1200 && skeletonJoints >= 80;
   if (!geometryPass) {
     throw new Error('Expected a detailed, visible rigged first-person skin/shirt system: ' + JSON.stringify({ armsMeshes, totalVertices, totalTriangles, skeletonJoints }));
+  }
+  if (armsInfo.debug?.modelMode === 'v2') {
+    const visibleNames = new Set(armsMeshes.map((mesh) => mesh.name));
+    if (!visibleNames.has('Skin_tee') || !visibleNames.has('Top_tee') ||
+        armsMeshes.some((mesh) => !['Skin_tee', 'Top_tee'].includes(mesh.name))) {
+      throw new Error('The first-person overlay must contain only bare arms/hands and shirt sleeves; torso meshes are forbidden: ' + JSON.stringify(armsMeshes));
+    }
   }
   const armsMaterials = armsMeshes.flatMap((mesh) => mesh.materialMaps ?? []);
   if (!armsMaterials.length || armsMaterials.some((material) => !material.baseColor || !material.normal || !material.roughness)) {
