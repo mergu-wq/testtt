@@ -379,8 +379,44 @@ try {
       throw new Error('3D boxing button stayed disabled while the independent hand rig was ready. Status=' +
         await page.locator('#cg-status').textContent());
     }
+    const buttonProbe = await page.evaluate(() => {
+      const button = document.querySelector('#cg-buttons [data-action="left"]');
+      if (!(button instanceof HTMLButtonElement)) return { missing: true };
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const ancestors = [];
+      let node = button;
+      while (node && ancestors.length < 7) {
+        const style = getComputedStyle(node);
+        const r = node.getBoundingClientRect();
+        ancestors.push({
+          tag: node.tagName, id: node.id, className: typeof node.className === 'string' ? node.className : '',
+          display: style.display, visibility: style.visibility, opacity: style.opacity,
+          pointerEvents: style.pointerEvents, zIndex: style.zIndex,
+          position: style.position, transform: style.transform,
+          rect: [r.left, r.top, r.width, r.height].map(v => +v.toFixed(1))
+        });
+        node = node.parentElement;
+      }
+      return {
+        disabled: button.disabled,
+        rect: [rect.left, rect.top, rect.width, rect.height].map(v => +v.toFixed(1)),
+        viewport: [innerWidth, innerHeight],
+        center: [x, y],
+        topAtCenter: document.elementsFromPoint(x, y).slice(0, 8).map(el => ({
+          tag: el.tagName, id: el.id, className: typeof el.className === 'string' ? el.className : '',
+          pointerEvents: getComputedStyle(el).pointerEvents, zIndex: getComputedStyle(el).zIndex
+        })),
+        ancestors
+      };
+    });
     const framesBefore = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
-    await firstButton.click();
+    try {
+      await firstButton.click({ timeout: 10000 });
+    } catch (error) {
+      throw new Error('Visible first-person attack button could not be clicked: ' + JSON.stringify(buttonProbe) + '; ' + String(error));
+    }
     await page.waitForFunction(() =>
       window.__cinconArms?.lastMove === 'left:L' &&
       window.__cinconArms?.animationState === 'playing' &&
