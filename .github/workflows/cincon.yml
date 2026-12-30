@@ -62,6 +62,7 @@ jobs:
             upstream/dist/
             upstream/cincon-browser-test.txt
             upstream/cincon-browser-smoke.png
+            upstream/cincon-viewmodel-first-person.png
             upstream/cincon-boxer-guard.png
             upstream/cincon-viewmodel-validation.txt
           if-no-files-found: warn

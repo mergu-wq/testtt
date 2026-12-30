@@ -105,6 +105,21 @@ try {
   if (armsVisibility.opacity !== '1' || armsVisibility.cssWidth < 100 || armsVisibility.cssHeight < 100 || armsVisibility.renderFrames < 3) {
     throw new Error('First-person boxing guard did not become visible on the normal startup path: ' + JSON.stringify(armsVisibility));
   }
+  // Capture the real first-person composition before offscreen WebGL readback and
+  // animation sampling can stall the headless compositor. This screenshot is reviewed
+  // alongside geometry/pose metrics rather than treating a successful load as visual proof.
+  let firstPersonScreenshot = 'SKIPPED';
+  try {
+    await page.screenshot({
+      path: path.join(upstream, 'cincon-viewmodel-first-person.png'),
+      fullPage: false,
+      timeout: 12000,
+      animations: 'disabled'
+    });
+    firstPersonScreenshot = 'CAPTURED';
+  } catch (error) {
+    diagnostics.push('FIRST_PERSON_SCREENSHOT=SKIPPED:' + String(error));
+  }
   const armPixelCoverage = await page.evaluate(() => window.__cinconArms?.samplePixelCoverage?.() ?? null);
   if (!armPixelCoverage || armPixelCoverage.visiblePixels < 80 ||
       armPixelCoverage.leftVisiblePixels < 20 || armPixelCoverage.rightVisiblePixels < 20 ||
@@ -475,6 +490,7 @@ try {
     'ARMS_RENDER_FRAMES=' + renderedFrameCount,
     'ARMS_VISIBILITY=' + JSON.stringify(armsVisibility),
     'ARMS_PIXEL_COVERAGE=' + JSON.stringify(armPixelCoverage),
+    'FIRST_PERSON_SCREENSHOT=' + firstPersonScreenshot,
     'ARMS_FRAMING=FIT',
     'ANIMATIONS=6/6',
     'PANEL_BUTTON_3D_HIT=' + JSON.stringify(uiHitState),
