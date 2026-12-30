@@ -32,6 +32,8 @@ jobs:
         run: node ci/apply-addon.mjs
       - name: Install original project dependencies
         run: npm ci --prefix upstream
+      - name: Verify first-person upper-body crop
+        run: node --experimental-strip-types ci/test-viewmodel-crop.mjs upstream
       - name: TypeScript check
         run: npm run typecheck --prefix upstream
       - name: Build original Nobody plus Cincon
