@@ -1,8 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { NodeIO } from '@gltf-transform/core';
+import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { simplify, meshopt } from '@gltf-transform/functions';
+import { simplify, meshopt, dedup } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const input=path.resolve(process.argv[2]||'upstream/public/cincon-viewmodel/model-raw.glb');
@@ -18,6 +18,9 @@ await document.transform(
   simplify({simplifier:MeshoptSimplifier,ratio:0.42,error:0.002,lockBorder:true,cleanup:false}),
   meshopt({encoder:MeshoptEncoder,level:'high',cleanup:false})
 );
+// Simplification may clone Skin records while preserving the same joint nodes.
+// Merge only truly identical skins; never prune or deduplicate the arm bones.
+await document.transform(dedup({propertyTypes:[PropertyType.SKIN],keepUniqueNames:false}));
 await io.write(output,document);
 const after=await fs.stat(output);
 const report=[
