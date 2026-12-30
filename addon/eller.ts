@@ -421,12 +421,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         armEndR: activeRig.right.hand,
         handControlL: leftControl,
         handControlR: rightControl,
-        upperL: v2Model.rig.left.upperArm,
+        upperL: activeRig.left.upperArm,
         foreL: activeRig.left.forearm,
-        upperR: v2Model.rig.right.upperArm,
+        upperR: activeRig.right.upperArm,
         foreR: activeRig.right.forearm,
-        handL: v2Model.rig.left.hand,
-        handR: v2Model.rig.right.hand,
+        handL: activeRig.left.hand,
+        handR: activeRig.right.hand,
         fingersL: activeRig.leftFingerJoints,
         fingersR: activeRig.rightFingerJoints
       };

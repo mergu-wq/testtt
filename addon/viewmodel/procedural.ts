@@ -239,9 +239,6 @@ function makeDigit(
       joint.add(child);
       joint = child;
     }
-    if (segmentIndex > 1 && index === 1) {
-      // The child bone is already attached at the previous phalanx tip.
-    }
     flexJoints.push(joint);
 
     const capsule = new THREE.CapsuleGeometry(
@@ -266,7 +263,6 @@ function makeDigit(
         new THREE.Vector3(length * 0.63, -radius * 0.74, 0),
         new THREE.Vector3(length * 0.23, radius * 0.66, Math.max(0.0012, radius * 0.12)), 18
       );
-      nailMesh.rotation.z = -Math.PI / 2;
     }
   });
 }
@@ -328,12 +324,12 @@ function createArmSide(root: THREE.Group, side: 'L' | 'R', skin: THREE.Material,
 
   const forearm = new THREE.Bone();
   forearm.name = side === 'L' ? 'mixamorigLeftForeArm' : 'mixamorigRightForeArm';
-  forearm.position.set(0, -upperLength, 0.065);
+  forearm.position.set(0, -upperLength, 0);
   shoulder.add(forearm);
 
   const hand = new THREE.Bone();
   hand.name = side === 'L' ? 'mixamorigLeftHand' : 'mixamorigRightHand';
-  hand.position.set(0, -foreLength, 0.105);
+  hand.position.set(0, -foreLength, 0);
   forearm.add(hand);
   root.add(shoulder);
 
