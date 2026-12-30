@@ -39,7 +39,7 @@ jobs:
           name: cincon-native-viewmodel-glb
           path: addon/viewmodel/assets
       - name: Verify downloaded native GLB
-        run: node ci/validate-native-glb.mjs addon/viewmodel/assets/model.glb
+        run: node ci/validate-optimized-native-glb.mjs addon/viewmodel/assets/model.glb
       - name: Apply Cincon addon
         run: node ci/apply-addon.mjs
       - name: Install original project dependencies
