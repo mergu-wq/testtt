@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, simplify, meshopt, prune } from '@gltf-transform/functions';
+import { dedup, simplify, meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const input=path.resolve(process.argv[2]||'upstream/public/cincon-viewmodel/model-raw.glb');
@@ -17,8 +17,7 @@ const before=await fs.stat(input);
 await document.transform(
   dedup(),
   simplify({simplifier:MeshoptSimplifier,ratio:0.42,error:0.002,lockBorder:true}),
-  meshopt({encoder:MeshoptEncoder,level:'high'}),
-  prune()
+  meshopt({encoder:MeshoptEncoder,level:'high'})
 );
 await io.write(output,document);
 const after=await fs.stat(output);
