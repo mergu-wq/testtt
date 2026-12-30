@@ -22,7 +22,7 @@ function makeTextureSet(seed: number, fabric: boolean, customBase?: [number, num
   normal: THREE.DataTexture;
   roughness: THREE.DataTexture;
 } {
-  const size = 256;
+  const size = 512;
   const pixels = size * size;
   const color = new Uint8Array(pixels * 4);
   const normal = new Uint8Array(pixels * 4);
@@ -36,15 +36,15 @@ function makeTextureSet(seed: number, fabric: boolean, customBase?: [number, num
       const fine = hash(x, y, seed);
       const broad = hash(x >> 3, y >> 3, seed ^ 0x51f2);
       const weave = fabric ? ((x % 4 === 0 ? 1 : 0) + (y % 4 === 0 ? 1 : 0)) : 0;
-      const pore = !fabric && fine > 0.988 ? 1 : 0;
-      const grain = (fine - 0.5) * (fabric ? 9 : 7) + (broad - 0.5) * 7;
+      const pore = !fabric && fine > 0.997 ? 1 : 0;
+      const grain = (fine - 0.5) * (fabric ? 6 : 2.2) + (broad - 0.5) * (fabric ? 5 : 3.2);
       const shade = grain - pore * 16 + weave * 1.8;
       const wave = fabric ? Math.sin((x + seed) * 0.32) * 1.4 : Math.sin((x * 0.18 + y * 0.11)) * 1.5;
       color[i * 4] = Math.max(0, Math.min(255, base[0] + shade + wave));
       color[i * 4 + 1] = Math.max(0, Math.min(255, base[1] + shade + wave * 0.8));
       color[i * 4 + 2] = Math.max(0, Math.min(255, base[2] + shade + wave * 0.55));
       color[i * 4 + 3] = 255;
-      height[i] = (fine - 0.5) * (fabric ? 0.025 : 0.035) - pore * 0.12 + weave * 0.002;
+      height[i] = (fine - 0.5) * (fabric ? 0.018 : 0.0022) - pore * 0.004 + weave * 0.0015;
       const r = fabric ? 218 + (fine - 0.5) * 18 : 170 + (fine - 0.5) * 28 - pore * 6;
       roughness[i * 4] = Math.max(0, Math.min(255, r));
       roughness[i * 4 + 1] = roughness[i * 4];
@@ -98,7 +98,7 @@ function makeMaterial(seed: number, fabric: boolean, fabricBase?: [number, numbe
     color: 0xffffff,
     map: maps.color,
     normalMap: maps.normal,
-    normalScale: new THREE.Vector2(fabric ? 0.24 : 0.38, fabric ? 0.24 : 0.38),
+    normalScale: new THREE.Vector2(fabric ? 0.20 : 0.10, fabric ? 0.20 : 0.10),
     roughnessMap: maps.roughness,
     roughness: fabric ? 0.91 : 0.64,
     metalness: 0,
@@ -404,7 +404,7 @@ function createArmSide(root: THREE.Group, side: 'L' | 'R', skin: THREE.Material,
     { t: 1, rx: 0.076, rz: 0.072 }
   ];
   const sleeveLength = upperLength * 0.37;
-  addMesh(shoulder, makeLoft(sleeveLength, sleeveProfiles, 48, 32), fabric, 'black-cotton-short-sleeve-' + side);
+  addMesh(shoulder, makeLoft(sleeveLength, sleeveProfiles, 48, 32), fabric, 'galatasaray-cotton-short-sleeve-' + side);
   const cuff = new THREE.Mesh(
     new THREE.TorusGeometry(0.075, 0.0042, 10, 52),
     fabric

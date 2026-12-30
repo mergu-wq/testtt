@@ -126,6 +126,21 @@ try {
       && canvas.width > 0 && canvas.height > 0
       && (window.__cinconArms?.renderFrames ?? 0) >= 3;
   }, null, { polling: 100, timeout: 12000 });
+  const armsLayer = await page.evaluate(() => {
+    const arms = document.querySelector('#cincon-arms-canvas');
+    const game = document.querySelector('#cincon-game');
+    const otherCanvases = Array.from(document.querySelectorAll('canvas'))
+      .filter((canvas) => canvas !== arms)
+      .map((canvas) => ({ id: canvas.id || '(unnamed)', zIndex: getComputedStyle(canvas).zIndex }));
+    return {
+      zIndex: arms ? getComputedStyle(arms).zIndex : 'missing',
+      gameZIndex: game ? getComputedStyle(game).zIndex : 'missing',
+      otherCanvases
+    };
+  });
+  if (Number(armsLayer.zIndex) < 45 || Number(armsLayer.zIndex) >= Number(armsLayer.gameZIndex)) {
+    throw new Error('First-person arms must layer over the opponent canvas but under the action panel: ' + JSON.stringify(armsLayer));
+  }
   const armsVisibility = await page.evaluate(() => {
     const canvas = document.querySelector('#cincon-arms-canvas');
     const rect = canvas?.getBoundingClientRect();
@@ -186,7 +201,10 @@ try {
     guardState.leftElbow[0] < -0.01 &&
     guardState.rightShoulder[0] > guardState.rightElbow[0] &&
     guardState.rightElbow[0] > 0.01 &&
-    guardState.leftElbow[0] < guardState.rightElbow[0] - 0.04;
+    guardState.leftElbow[0] < guardState.rightElbow[0] - 0.04 &&
+    guardState.leftShoulder[1] < -0.25 && guardState.rightShoulder[1] < -0.25 &&
+    guardState.leftElbow[1] < guardState.left[1] - 0.08 &&
+    guardState.rightElbow[1] < guardState.right[1] - 0.08;
   const naturalElbows = [guardState.leftElbowAngle, guardState.rightElbowAngle]
     .every((angle) => Number.isFinite(angle) && angle >= 25 && angle <= 155);
   const alignedFists = [guardState.leftFistAlignmentDeg, guardState.rightFistAlignmentDeg]
@@ -547,6 +565,7 @@ try {
     'ARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}),
     'ARMS_RENDER_FRAMES=' + renderedFrameCount,
     'ARMS_VISIBILITY=' + JSON.stringify(armsVisibility),
+    'ARMS_LAYER=' + JSON.stringify(armsLayer),
     'ARMS_PIXEL_COVERAGE=' + JSON.stringify(armPixelCoverage),
     'FIRST_PERSON_SCREENSHOT=' + firstPersonScreenshot,
     'BOXER_GUARD=' + JSON.stringify(guardState),

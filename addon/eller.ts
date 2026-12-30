@@ -140,7 +140,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
   const canvas = document.createElement('canvas');
   canvas.id = 'cincon-arms-canvas';
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:35;opacity:0;transition:opacity .25s ease';
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:49;opacity:0;transition:opacity .25s ease';
   host.append(canvas);
   window.__cinconArms = { state: 'loading', lastMove: '', model: 'FPS-Arms-3D / loading dedicated first-person arms' };
 
@@ -360,9 +360,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const tanH = tanV * camera.aspect;
       const isAnatomicalViewmodel = modelMode === 'v2' || modelMode === 'procedural';
       const lookTarget = isAnatomicalViewmodel
-        // Raise the view target above the player's shoulders: hands and forearms
-        // enter from the lower foreground and leave the opponent's face unobstructed.
-        ? armsCenter.clone().addScaledVector(up, Math.max(0.28, Math.min(0.36, armsSize.y * 0.65)))
+        // Raise the view target above the player's shoulders. The procedural model
+        // uses a higher aim point so shoulder sleeves enter from the lower corners,
+        // while the guard targets keep both fists around the opponent's jaw line.
+        ? armsCenter.clone().addScaledVector(up, modelMode === 'procedural'
+          ? Math.max(0.72, Math.min(0.88, armsSize.y * 0.84))
+          : Math.max(0.28, Math.min(0.36, armsSize.y * 0.65))
         : armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
       let requiredDistance = 0;
       for (const corner of corners) {
