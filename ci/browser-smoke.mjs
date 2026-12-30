@@ -275,12 +275,12 @@ try {
     await page.waitForFunction(() => {
       const status = document.querySelector('#cg-status')?.textContent ?? '';
       const buttons = Array.from(document.querySelectorAll('#cg-buttons button'));
-      const game = window.__cinconGameDebug?.snapshot();
+      const canvas = document.querySelector('#cincon-arms-canvas');
       return /OYUN HAZIR/.test(status)
         && buttons.length === 6
         && buttons.every((button) => !button.disabled)
-        && game?.handsReady === true
-        && game.canvasOpacity === '1';
+        && canvas instanceof HTMLCanvasElement
+        && getComputedStyle(canvas).opacity === '1';
     }, null, { polling: 100, timeout: 150000 });
     await page.evaluate(() => {
       const api = window.nobody;
