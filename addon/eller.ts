@@ -166,7 +166,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     fill.position.set(2.4, 0.8, -2.0);
     scene.add(fill);
 
-    let model: THREE.Group;
+    let model: THREE.Group = new THREE.Group();
     let isV2 = false;
     const v2Url = new URL('/cincon-viewmodel/model.glb', window.location.href).href;
     loadStage = 'probe-photorealistic-viewmodel-v2';
