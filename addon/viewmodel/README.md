@@ -12,7 +12,7 @@ The current `cincon-arms` asset is extracted from the Sketchfab model "FPS AK-74
 2. Remesh to approximately 50k triangles (acceptable 20k–120k) with 2K PBR maps. Prefer separate skin and shirt material slots. If the generator merges the surfaces into one material, keep a working roughness map and verify the skin/fabric distinction visually before acceptance. Geometry must preserve individual fingers and the thumb web.
 3. Request humanoid rigging and individual finger joints in the same Meshy 7.5 job. Automated humanoid riggers are more reliable with a complete figure than with a detached pair of arms. Then create a viewmodel export retaining the upper chest/shoulder/arms/hands and all required joints. Remove head/legs from visible geometry, not the armature hierarchy needed for deformation. If finger rigging is missing, do not accept the asset; use a separate rigging/Blender repair stage. Keep the chest and shoulder geometry continuous with both sleeves.
 4. In Blender, inspect both sides and the underside. Correct shoulder/elbow/wrist weights, finger hinges, normals, sleeve openings and any cloth intersections. Set the export rest pose to a neutral A-pose; the runtime builds the boxer guard from that pose.
-5. Export GLB 2.0 with embedded textures, skin weights, normals, tangents and separate skin/fabric materials. Compress textures to KTX2 where practical and geometry with Meshopt. Keep the finished asset under 15 MB; aim lower where visual quality permits.
+5. Export GLB 2.0 with embedded textures, skin weights, normals and tangents. Prefer separate skin/fabric materials; if the generator uses one material, its roughness map must visibly distinguish skin from cotton. Compress textures to KTX2 where practical and geometry with Meshopt. Keep the finished asset under 15 MB; aim lower where visual quality permits.
 6. Place the final file at `addon/viewmodel/assets/model.glb` in this repository. `ci/apply-addon.mjs` copies it into `upstream/public/cincon-viewmodel/model.glb`; the runtime URL is `/cincon-viewmodel/model.glb`.
 
 ## Required anatomy and rig
@@ -29,7 +29,7 @@ The viewmodel must visibly contain:
 ## Material contract
 
 - Prefer separate skin and fabric materials, named with `skin`/`flesh` and `shirt`/`cloth`/`fabric` tokens so the runtime can apply appropriate roughness. A single material is acceptable only if its roughness map distinguishes skin and cloth and visual review confirms the result.
-- Both materials need base-color maps. Skin and cloth should have normal maps; roughness maps are strongly preferred.
+- At least one base-colour map is required. A normal map and PBR roughness information are required; maps should preserve both the skin pores and the fabric weave.
 - Skin: natural, non-orange/non-plastic skin tones; subtle pores and realistic roughness variation. Avoid exaggerated waxy subsurface scattering.
 - Shirt: matte cotton, fine weave, natural folds and a visible sleeve hem. Do not bake camouflage or a photographic image into the colour map.
 - Preserve sRGB for base colour and linear colour space for normal/roughness/metallic maps.
@@ -54,7 +54,7 @@ The current overlay remains the fallback while v2 is pending. Once a GLB passes 
 
 ## Current status
 
-`pending_asset_generation`. The 3D generation request was rejected before submission because the connected fal account has no credits. No new asset has been generated and no production asset has been committed.
+`pending_asset_generation`. A previous Hunyuan generation attempt was blocked before submission by the connected fal account's existing balance limit. The selected Meshy 7.5 one-step rigged-GLB request is prepared but has not been submitted. No new asset has been generated and no production asset has been committed.
 
 ## Guardrails
 

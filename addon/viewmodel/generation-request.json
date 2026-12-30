@@ -1,5 +1,5 @@
 {
-  "status": "rejected_before_submission_due_to_existing_account_balance_block",
+  "status": "prepared_not_submitted",
   "provider": "fal",
   "endpoint_id": "meshy/v7.5/text-to-3d",
   "decision_id": "b2365e18-52d2-4c23-95a6-985b6c09c4da",
@@ -42,8 +42,14 @@
   },
   "account_block": {
     "code": "balance_exhausted",
-    "submitted": false,
-    "charged": false,
-    "retry_policy": "Do not submit again until the account owner confirms credits were added and a read-only account check returns ready."
-  }
+    "observed_on_prior_attempt": {
+      "endpoint_id": "hunyuan-3d/v3.6/text-to-3d",
+      "http_status": 403,
+      "submitted": false,
+      "charged": false
+    },
+    "current_request_submitted": false,
+    "retry_policy": "Do not retry any paid generation until the account owner confirms credits were added and a read-only account check returns ready."
+  },
+  "submission_attempted": false
 }

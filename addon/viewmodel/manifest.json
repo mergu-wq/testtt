@@ -8,8 +8,8 @@
     "maxBytes": 15728640,
     "targetTriangles": 50000,
     "allowedTriangleRange": [
-      30000,
-      60000
+      20000,
+      120000
     ],
     "minSkinJoints": 35,
     "minSkinnedMeshes": 1,
@@ -21,10 +21,6 @@
     ],
     "recommendedMaps": [
       "roughness"
-    ],
-    "separateMaterials": [
-      "skin",
-      "shirt"
     ],
     "stagedPath": "upstream/public/cincon-viewmodel/model.glb",
     "separateMaterialsRecommended": [
@@ -74,7 +70,7 @@
       "metallic": "linear"
     }
   },
-  "note": "This is a technical contract only. No generated GLB is bundled yet.",
+  "note": "Technical contract only. Meshy 7.5 request is prepared but has not been submitted; no generated GLB is bundled.",
   "generation": {
     "endpoint": "meshy/v7.5/text-to-3d",
     "mode": "full",
