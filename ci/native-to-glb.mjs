@@ -32,8 +32,8 @@ roots.push(jn[0]);let ib=[];for(let x of r){let [a,y,z]=x.pos;ib.push(1,0,0,0,0,
 let iba=ac(F(ib),5126,'MAT4',r.length);let si=skins.push({name:(side?'Right':'Left')+' articulated arm, hand and finger rig',joints:jn,skeleton:jn[0],inverseBindMatrices:iba})-1;
 let segments=[];for(let i=1;i<=5;i++)segments.push({a:r[i].pos,c:r[i+1].pos,j0:i,j1:i+1,scale:i===1?.12:.1});
 let starts=[7,11,15,19,23];for(let f=0;f<5;f++){let n=f===4?3:4,chain=[6,...Array.from({length:n},(_,k)=>starts[f]+k)];for(let k=0;k<chain.length-1;k++)segments.push({a:r[chain[k]].pos,c:r[chain[k+1]].pos,j0:chain[k],j1:chain[k+1],scale:.025});}
-let jj=[],ww=[];for(let v of meshes[side+1].vs){let q=[Math.abs(v.p[0]),v.p[1],v.p[2]],cands=segments.filter((x,i)=>q[1]<-.855?i>=5:i<5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);if(!cands.length)cands=segments.slice(0,5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);
-let w=cands.map(x=>Math.exp(-Math.pow(x.d/x.x.scale,2))),sum=w.reduce((a,b)=>a+b,0)||1;jj.push([cands[0].x.j0,cands[1]?.x.j1??cands[0].x.j1,0,0]);ww.push([w[0]/sum,(w[1]||0)/sum,0,0]);}
+let jj=[],ww=[];for(let v of meshes[side+1].vs){let q=[v.p[0],v.p[1],v.p[2]],cands=segments.filter((x,i)=>q[1]<-.855?i>=5:i<5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);if(!cands.length)cands=segments.slice(0,5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);
+let w=cands.map(x=>Math.max(1e-8,Math.exp(-Math.pow(x.d/x.x.scale,2)))),sum=w.reduce((a,b)=>a+b,0)||1;jj.push([cands[0].x.j0,cands[1]?.x.j1??cands[0].x.j1,0,0]);ww.push([w[0]/sum,(w[1]||0)/sum,0,0]);}
 let ni=meshOut(meshes[side+1],(side?'Right':'Left')+' anatomical arm and independently articulated fingers',si,jj,ww);roots.push(ni);}
 const gltf={asset:{version:'2.0',generator:'Cincon native Nobody C++ geometry exporter'},scene:0,scenes:[{nodes:roots}],nodes,meshes:glMeshes,skins,materials:mats,accessors:acc,bufferViews:views,buffers:[{byteLength:bl}]};
 let js=Buffer.from(JSON.stringify(gltf)),jp=(4-js.length%4)%4,bin=Buffer.concat([...chunks,Buffer.alloc((4-bl%4)%4)]),total=12+8+js.length+jp+8+bin.length;
