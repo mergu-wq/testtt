@@ -28,7 +28,9 @@ export interface LoadCinconViewModelOptions {
   parent?: THREE.Object3D;
 }
 
-const DEFAULT_URL = new URL('/cincon-viewmodel/model.glb', window.location.href).href;
+const defaultModelUrl = (): string => typeof window !== 'undefined'
+  ? new URL('/cincon-viewmodel/model.glb', window.location.href).href
+  : '/cincon-viewmodel/model.glb';
 
 const BONE_ALIASES: Record<CinconRigSide, Record<CinconRigSegment, string[]>> = {
   left: {
@@ -243,7 +245,7 @@ export async function loadCinconViewModelV2(
   options: LoadCinconViewModelOptions = {}
 ): Promise<CinconViewModelV2> {
   const loader = new GLTFLoader();
-  const url = options.url ?? DEFAULT_URL;
+  const url = options.url ?? defaultModelUrl();
   let gltf: GLTF;
   try {
     gltf = await loader.loadAsync(url);
