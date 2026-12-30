@@ -8,6 +8,19 @@ for(let m=0;m<nm;m++){const mat=b.readUInt32LE(o),nv=b.readUInt32LE(o+4),ni=b.re
 for(let i=0;i<nv;i++){let q=o+i*52;vs.push({p:[0,1,2].map(k=>b.readFloatLE(q+k*4)),n:[0,1,2].map(k=>b.readFloatLE(q+12+k*4)),uv:[b.readFloatLE(q+24),b.readFloatLE(q+28)],c:[0,1,2].map(k=>b.readFloatLE(q+32+k*4))});}
 o+=nv*52;const ix=new Uint32Array(ni);for(let i=0;i<ni;i++)ix[i]=b.readUInt32LE(o+i*4);o+=ni*4;meshes.push({mat,vs,ix});}
 if(o!==b.length||nm!==3||meshes[0].mat!==4||meshes[1].mat!==1||meshes[2].mat!==1)throw Error('Unexpected upstream mesh layout');
+function keepNativeSleeves(mesh){
+ const used=new Map(),vs=[],ix=[];
+ for(let t=0;t<mesh.ix.length;t+=3){
+  const tri=[mesh.ix[t],mesh.ix[t+1],mesh.ix[t+2]].map(i=>mesh.vs[i]);
+  // The upstream shirt is one connected cloth mesh. Retain its two sleeve
+  // panels around the native armholes, excluding the torso/chest from the overlay.
+  if(!tri.every(v=>Math.abs(v.p[0])>.155 && v.p[1]<-.19 && v.p[1]>-.49))continue;
+  for(let k=0;k<3;k++){const old=mesh.ix[t+k];let n=used.get(old);if(n===undefined){n=vs.length;used.set(old,n);vs.push(mesh.vs[old]);}ix.push(n);}
+ }
+ if(ix.length<300)throw Error('Native shirt sleeve crop removed too much geometry; inspect source shirt dimensions.');
+ return {...mesh,vs,ix:Uint32Array.from(ix)};
+}
+meshes[0]=keepNativeSleeves(meshes[0]);
 const chunks=[];let bl=0;const views=[],acc=[];
 function add(raw,target){let pad=(4-bl%4)%4;if(pad){chunks.push(Buffer.alloc(pad));bl+=pad;}let buf=Buffer.isBuffer(raw)?raw:Buffer.from(raw.buffer,raw.byteOffset,raw.byteLength);let v={buffer:0,byteOffset:bl,byteLength:buf.length};if(target)v.target=target;views.push(v);chunks.push(buf);bl+=buf.length;return views.length-1;}
 function ac(raw,ct,type,count,target,min,max){let v=add(raw,target);acc.push({bufferView:v,componentType:ct,type,count,...(min?{min}:{}),...(max?{max}:{})});return acc.length-1;}
