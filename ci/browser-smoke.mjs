@@ -89,6 +89,12 @@ try {
   if (armsVisibility.opacity !== '1' || armsVisibility.cssWidth < 100 || armsVisibility.cssHeight < 100 || armsVisibility.renderFrames < 3) {
     throw new Error('First-person boxing guard did not become visible on the normal startup path: ' + JSON.stringify(armsVisibility));
   }
+  const armPixelCoverage = await page.evaluate(() => window.__cinconArms?.samplePixelCoverage?.() ?? null);
+  if (!armPixelCoverage || armPixelCoverage.visiblePixels < 80 ||
+      armPixelCoverage.leftVisiblePixels < 20 || armPixelCoverage.rightVisiblePixels < 20 ||
+      armPixelCoverage.maxAlpha < 24) {
+    throw new Error('The arms canvas is active but does not contain visible hand/arm pixels on both sides: ' + JSON.stringify(armPixelCoverage));
+  }
   const guardState = await page.evaluate(() => ({
     mode: window.__cinconArms?.guardMode ?? 'missing',
     left: window.__cinconArms?.guardLeftNdc ?? null,
@@ -416,6 +422,7 @@ try {
     'ARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}),
     'ARMS_RENDER_FRAMES=' + renderedFrameCount,
     'ARMS_VISIBILITY=' + JSON.stringify(armsVisibility),
+    'ARMS_PIXEL_COVERAGE=' + JSON.stringify(armPixelCoverage),
     'ARMS_FRAMING=FIT',
     'ANIMATIONS=6/6',
     'PANEL_BUTTON_3D_HIT=' + JSON.stringify(uiHitState),
