@@ -1,48 +1,55 @@
 {
-  "schemaVersion": 3,
-  "status": "native_geometry_glb_and_armature_export_in_ci",
+  "schemaVersion": 4,
+  "status": "native_source_glb_simplified_skinned_and_browser_test_pending",
   "source": {
     "repository": "SamG-Coder/nobody-native",
     "ref": "main",
     "files": ["native/body/arms.cpp", "native/body/shirt.cpp", "native/body/assembly.cpp"],
     "nativeOutput": "upstream/out/CinconViewModel.nobody",
-    "exporter": "ci/native-viewmodel-export.cpp",
-    "glbExporter": "ci/native-to-glb.mjs",
-    "glbValidator": "ci/validate-native-glb.mjs"
+    "rawGlbExporter": "ci/native-to-glb.mjs",
+    "rawGlbValidator": "ci/validate-native-glb.mjs",
+    "optimizer": "ci/optimize-native-glb.mjs",
+    "optimizedGlbValidator": "ci/validate-optimized-native-glb.mjs"
   },
   "asset": {
     "sourcePath": "addon/viewmodel/assets/model.glb",
     "runtimeUrl": "/cincon-viewmodel/model.glb",
     "format": "glTF 2.0 binary",
-    "ciOutput": "upstream/public/cincon-viewmodel/model.glb",
+    "nativeBuildOutput": "upstream/public/cincon-viewmodel/model-raw.glb",
+    "optimizedOutput": "upstream/public/cincon-viewmodel/model.glb",
     "maxBytes": 15728640,
     "nativeMeshes": 3,
     "glbMeshes": 4,
     "skinnedSleeveMeshes": 2,
     "skinnedArmMeshes": 2,
     "jointsPerArm": 26,
+    "fingerJointsPerArm": 19,
     "fingerChainsPerArm": 5,
     "sourceVertexColours": true,
     "sourceNormals": true,
     "sourceUvs": true,
-    "imageTextureMaps": false
+    "imageTextureMaps": false,
+    "compression": "EXT_meshopt_compression",
+    "simplifyVertexRatioTarget": 0.42,
+    "simplifyErrorLimit": 0.002
   },
   "rig": {
     "sides": ["left", "right"],
     "armSegments": ["shoulder", "upperArm", "elbow", "forearm", "wrist", "hand"],
     "fingerChains": ["thumb", "index", "middle", "ring", "little"],
-    "independentHands": true
+    "independentHands": true,
+    "skinWeights": "four normalized influences per vertex"
   },
   "runtime": {
-    "glbConversionInCi": true,
-    "armatureInGlb": true,
-    "threeJsLoaderCompatible": true,
-    "liveGameEnabled": false,
-    "visualAcceptance": "pending"
+    "defaultCandidateInFeatureBranch": true,
+    "legacyFallbackQuery": "?viewmodel=legacy",
+    "meshoptDecoder": "Three.js GLTFLoader MeshoptDecoder",
+    "liveGameProductionEnabled": false,
+    "visualAcceptance": "pending Chromium desktop and mobile tests"
   },
   "guardrails": [
     "Do not use fal, Meshy, Rocketbox or third-party human models for this native-source route.",
-    "Do not describe the model as visually accepted until Chromium screenshots and animation tests pass.",
-    "Do not enable an artifact in production until the build consumes the exact CI-generated GLB."
+    "Do not call the model visually accepted until the browser render and independent finger deformation tests pass.",
+    "Do not merge the feature branch into production until the native asset passes all browser acceptance tests."
   ]
 }
