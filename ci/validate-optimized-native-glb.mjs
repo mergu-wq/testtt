@@ -8,7 +8,9 @@ while(o+8<=b.length){let n=b.readUInt32LE(o),t=b.readUInt32LE(o+4);o+=8;if(o+n>b
 if(!json)fail('missing glTF JSON');
 if(!json.extensionsUsed?.includes('EXT_meshopt_compression'))fail('meshopt compression extension missing');
 if(!json.extensionsRequired?.includes('EXT_meshopt_compression'))fail('meshopt compression must be declared required');
-if(json.meshes?.length!==4||json.skins?.length!==2)fail('expected 4 arm/sleeve meshes and 2 skins');
+const meshCount=json.meshes?.length??0,skinCount=json.skins?.length??0,nodeCount=json.nodes?.length??0;
+console.log('OPTIMIZED_GLB_COUNTS meshes='+meshCount+' skins='+skinCount+' nodes='+nodeCount);
+if(meshCount!==4||skinCount!==2)fail('expected 4 arm/sleeve meshes and 2 skins; got meshes='+meshCount+' skins='+skinCount+' nodes='+nodeCount);
 const nodes=json.nodes||[],skins=json.skins||[];
 for(let s=0;s<2;s++){
  if(skins[s].joints.length!==26)fail('each hand must contain 26 rig joints');
