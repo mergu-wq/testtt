@@ -11,3 +11,9 @@ On every push to main (and on manual dispatch), GitHub Actions:
 6. Uploads the dist build and browser-test report as an Actions artifact.
 
 The browser test reports WebGPU availability separately, because hosted virtual machines may not expose the same GPU backend as a desktop browser.
+
+## GitHub Pages
+
+Live site: https://mergu-wq.github.io/testtt/
+
+The game is built and deployed to GitHub Pages by `.github/workflows/deploy-pages.yml` after changes are pushed to `main`, `fix/**`, or `feature/**` branches. The deployment workflow builds the verified `feature/photorealistic-viewmodel-v2` source with the Cincon overlay and publishes the generated `dist/` directory.
