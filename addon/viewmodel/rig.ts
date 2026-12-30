@@ -74,8 +74,8 @@ function resolveRig(root: THREE.Object3D): CinconHumanoidRig {
     hand: resolveBone(bones, BONE_ALIASES[value].hand)
   });
   const fingerPattern = (side: CinconRigSide): RegExp => side === 'left'
-    ? /(lefthand|handl).*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*(left|handl|l$)/i
-    : /(righthand|handr).*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*(right|handr|r$)/i;
+    ? /^(?:left|lefthand).*(?:thumb|index|middle|ring|little)\\d+$/i
+    : /^(?:right|righthand).*(?:thumb|index|middle|ring|little)\\d+$/i;
   const names = (bone: THREE.Bone): string => compactName(bone.name);
   const leftHand = side('left').hand;
   const rightHand = side('right').hand;
@@ -306,7 +306,7 @@ export async function loadCinconViewModelV2(
   });
   if (!skinnedMeshes.length) throw new Error('Viewmodel GLB must contain a skinned human mesh.');
   const jointCount = Math.max(0, ...skinnedMeshes.map((mesh) => mesh.skeleton?.bones.length ?? 0));
-  if (jointCount < 35) throw new Error('Viewmodel rig is too small: expected at least 35 joints, found ' + jointCount + '.');
+  if (jointCount < 26) throw new Error('Native viewmodel rig is too small: expected 26 joints per arm, found ' + jointCount + '.');
 
   const materials: THREE.MeshStandardMaterial[] = [];
   root.traverse((object) => {
@@ -316,14 +316,17 @@ export async function loadCinconViewModelV2(
       materials.push(item as THREE.MeshStandardMaterial);
     }
   });
-  if (!materials.length || !materials.some((material) => Boolean(material.map))) {
-    throw new Error('Viewmodel needs at least one textured PBR material with a base-colour map.');
-  }
-  if (!materials.some((material) => Boolean(material.normalMap))) {
-    throw new Error('Viewmodel is missing a tangent-space normal map.');
-  }
-  if (!materials.some((material) => Boolean(material.roughnessMap || material.metalnessMap))) {
-    throw new Error('Viewmodel is missing a PBR roughness or packed metallic-roughness map.');
+  // Nobody Native supplies high-density sculpted geometry, spectral vertex
+  // colours and per-vertex roughness/specular values rather than image maps.
+  // The native GLB therefore intentionally uses vertex colours and standard
+  // glTF normals; requiring Rocketbox texture maps here would reject valid data.
+  let hasVertexColours = false;
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry.getAttribute('color')) hasVertexColours = true;
+  });
+  if (!materials.length || !hasVertexColours) {
+    throw new Error('Native viewmodel is missing its source vertex-colour skin data.');
   }
 
   applyFirstPersonTeeOutfit(root);
