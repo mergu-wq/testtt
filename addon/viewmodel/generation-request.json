@@ -1,0 +1,25 @@
+{
+  "status": "rejected_before_submission",
+  "provider": "fal",
+  "endpoint_id": "hunyuan-3d/v3.6/text-to-3d",
+  "recommendation_id": "0b823392-a940-4c29-ac9b-c4039808f83a",
+  "model_selection": "selected by current published text-to-3D guidance",
+  "input": {
+    "prompt": "Photorealistic adult male human full-body game character in a neutral A-pose, front-facing, with anatomically correct realistic proportions. Plain fitted charcoal-black short-sleeve cotton T-shirt with visible ribbed sleeve hems and natural fabric folds. Natural medium-light warm beige human skin on both exposed arms, forearms and hands, subtle pores and realistic skin colour variation; no tattoos, jewelry, gloves or props. Both hands anatomically correct with five distinct fingers and thumbs, clean separated fingers in a relaxed neutral pose. Neutral studio lighting, realistic PBR surface detail, clean silhouette suitable for skeletal rigging. No weapons, text, logos or background objects. Designed to be rigged as a full humanoid, then cropped to a first-person boxing viewmodel from upper chest to fingertips.",
+    "generate_type": "Normal",
+    "face_count": 50000,
+    "face_strict_mode": false,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "texture_format": "png",
+    "seamless_texture": false
+  },
+  "outcome": {
+    "http_status": 403,
+    "reason": "balance_exhausted",
+    "submitted": false,
+    "charged": false,
+    "required_action": "Add credits to the connected fal account Mert, then run the same saved request once after checking account readiness."
+  },
+  "next_stage": "After the textured full-body A-pose mesh is generated, use a humanoid 3D-rigging operation, then inspect and export the upper-chest/arms/hands viewmodel as GLB."
+}
