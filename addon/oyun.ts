@@ -113,6 +113,9 @@ function mount(api: NobodyApi): void {
       syncButtons();
     } finally {
       handsLoading = false;
+      // Recompute button state after the loading flag clears; otherwise the buttons
+      // remain disabled even though the 3D fist controller is already ready.
+      syncButtons();
     }
   };
 
