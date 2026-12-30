@@ -403,6 +403,18 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       };
     };
     let cameraDebug = frameArmsCamera();
+    if (modelMode === 'legacy') {
+      // Centre the shoulder line in the viewport. The authored weapon pose is
+      // horizontally offset; after swapping its mirrored source sides, shift the
+      // entire pair right by the measured half-width imbalance (about 0.13 NDC).
+      const cameraRight = new THREE.Vector3(1, 0, 0)
+        .applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))
+        .normalize();
+      const viewDistance = camera.position.distanceTo(armsCenter);
+      const horizontalHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect;
+      model.position.addScaledVector(cameraRight, viewDistance * horizontalHalfFov * 0.13);
+      model.updateMatrixWorld(true);
+    }
     if (modelMode === 'v2') {
       // Lower the first-person overlay so the shoulder seam enters from the bottom,
       // instead of presenting two exposed cut ends beside the opponent's cheeks.
@@ -449,21 +461,24 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         fingersR: activeRig.leftFingerJoints
       };
     } else {
+      // The authored FPS GLTF is mirrored in screen space: the source "R" chain
+      // occupies the player's left side and the source "L" chain occupies screen-right.
+      // Map by observed world position so left/right punches never cross the opponent's face.
       bones = {
-        armL: getBone(model, 'Arm_L_02'),
-        armR: getBone(model, 'Arm_R_08'),
-        armEndL: getBone(model, 'BoneTwist_01.L_end_064'),
-        armEndR: getBone(model, 'BoneTwist_01.R_end_065'),
-        handControlL: getBone(model, 'IK_Hand_Cntrl_L_015'),
-        handControlR: getBone(model, 'IK_Hand_Cntrl_R_036'),
-        upperL: getBone(model, 'UpArm_L_03'),
-        foreL: getBone(model, 'Forearm_L_04'),
-        upperR: getBone(model, 'UpArm_R_09'),
-        foreR: getBone(model, 'Forearm_R_010'),
-        handL: getBone(model, 'Hand_L_016'),
-        handR: getBone(model, 'Hand_R_037'),
-        fingersL: getFingerBones(model, 'L'),
-        fingersR: getFingerBones(model, 'R')
+        armL: getBone(model, 'Arm_R_08'),
+        armR: getBone(model, 'Arm_L_02'),
+        armEndL: getBone(model, 'BoneTwist_01.R_end_065'),
+        armEndR: getBone(model, 'BoneTwist_01.L_end_064'),
+        handControlL: getBone(model, 'IK_Hand_Cntrl_R_036'),
+        handControlR: getBone(model, 'IK_Hand_Cntrl_L_015'),
+        upperL: getBone(model, 'UpArm_R_09'),
+        foreL: getBone(model, 'Forearm_R_010'),
+        upperR: getBone(model, 'UpArm_L_03'),
+        foreR: getBone(model, 'Forearm_L_04'),
+        handL: getBone(model, 'Hand_R_037'),
+        handR: getBone(model, 'Hand_L_016'),
+        fingersL: getFingerBones(model, 'R'),
+        fingersR: getFingerBones(model, 'L')
       };
     }
     const controlled: THREE.Object3D[] = [bones.upperL,bones.foreL,bones.upperR,bones.foreR,bones.handL,bones.handR,...bones.fingersL,...bones.fingersR];
@@ -752,8 +767,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const boxerGuard: BoxerGuardArm[] = [
       // Lead fist is slightly wider/lower; rear fist stays close to the cheek.
       // The source right arm has a shorter forward reach, so its guard is tucked in.
-      makeGuardArm(bones.upperL, bones.foreL, bones.armEndL, bones.handControlL, bones.handL, -0.20, -0.25, -1),
-      makeGuardArm(bones.upperR, bones.foreR, bones.armEndR, bones.handControlR, bones.handR, 0.22, -0.22, 1)
+      makeGuardArm(bones.upperL, bones.foreL, bones.armEndL, bones.handControlL, bones.handL, -0.26, -0.24, -1),
+      makeGuardArm(bones.upperR, bones.foreR, bones.armEndR, bones.handControlR, bones.handR, 0.30, -0.23, 1)
     ];
     const syncBoxerHandsToForearms = (): void => {
       model.updateMatrixWorld(true);
