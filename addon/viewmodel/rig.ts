@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export type CinconRigSide = 'left' | 'right';
 export type CinconRigSegment = 'upperArm' | 'forearm' | 'hand';
@@ -90,7 +91,7 @@ function resolveRig(root: THREE.Object3D): CinconHumanoidRig {
 
 // The first-person overlay must never render the character's chest, neck or head.
 // Only shoulder caps, upper arms, forearms, hands and their individual digits survive.
-const KEEP_FIRST_PERSON_ARMS = /^(?:left|right)(?:shoulder|arm|forearm|hand(?:thumb|index|middle|ring|pinky|little|finger)?\d*)$/i;
+const KEEP_FIRST_PERSON_ARMS = /^(?:left|right)(?:shoulder|arm|elbow|forearm|wrist|hand(?:thumb|index|middle|ring|pinky|little|finger)?\d*)$/i;
 const DROP_BODY = /(?:head|neck|hips|spine|chest|upleg|thigh|leg|foot|toe|shoe|hair|eye|teeth)/i;
 
 function attributeComponent(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, vertex: number, component: number): number {
@@ -288,6 +289,7 @@ export async function loadCinconViewModelV2(
   options: LoadCinconViewModelOptions = {}
 ): Promise<CinconViewModelV2> {
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   const url = options.url ?? defaultModelUrl();
   let gltf: GLTF;
   try {
