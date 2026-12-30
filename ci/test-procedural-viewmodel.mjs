@@ -32,7 +32,7 @@ assert.ok(meshes <= 65, 'static surfaces should be merged per bone to reduce dra
 assert.ok(vertices >= 8000, 'generated anatomy should have dense enough geometry');
 assert.ok(triangles >= 14000, 'generated anatomy should have enough surface triangles');
 assert.ok(bones >= 35, 'both arms and finger rigs should be present');
-for (const name of ['cincon-natural-skin', 'cincon-charcoal-cotton']) {
+for (const name of ['cincon-natural-skin', 'cincon-jersey-cotton']) {
   const material = materials.get(name);
   assert.ok(material?.map?.isDataTexture, name + ' should have a procedural base-colour texture');
   assert.ok(material?.normalMap?.isDataTexture, name + ' should have a procedural normal map');
