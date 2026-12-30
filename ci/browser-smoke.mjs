@@ -272,11 +272,16 @@ try {
   let uiHitState = null;
   let integrationResult = 'SKIPPED: face did not reach the interactive phase';
   if (phase === 'isik') {
-    await page.waitForFunction(() =>
-      /OYUN HAZIR/.test(document.querySelector('#cg-status')?.textContent ?? ''),
-      null,
-      { polling: 100, timeout: 15000 }
-    );
+    await page.waitForFunction(() => {
+      const status = document.querySelector('#cg-status')?.textContent ?? '';
+      const buttons = Array.from(document.querySelectorAll('#cg-buttons button'));
+      const game = window.__cinconGameDebug?.snapshot();
+      return /OYUN HAZIR/.test(status)
+        && buttons.length === 6
+        && buttons.every((button) => !button.disabled)
+        && game?.handsReady === true
+        && game.canvasOpacity === '1';
+    }, null, { polling: 100, timeout: 150000 });
     await page.evaluate(() => {
       const api = window.nobody;
       if (!api) throw new Error('Nobody API unavailable for contact-sync probe.');
