@@ -22,10 +22,6 @@ type NobodyApi = {
 declare global {
   interface Window {
     nobody?: NobodyApi;
-    __cinconGameDebug?: {
-      armReadyForTest: () => void;
-      snapshot: () => { ready: boolean; handsReady: boolean; handsLoading: boolean; handsFailed: boolean; canvasOpacity: string; status: string };
-    };
   }
 }
 
@@ -236,27 +232,6 @@ function mount(api: NobodyApi): void {
       }
     }
   };
-  // Test-only control mirrors the actual playable state so CI can click the real
-  // right-panel button and prove that it starts a visible arm animation.
-  if (armsDebug) {
-    window.__cinconGameDebug = {
-      armReadyForTest: () => {
-        ready = true;
-        hands?.visible(true);
-        syncButtons();
-      },
-      snapshot: () => ({
-        ready,
-        handsReady: Boolean(hands),
-        handsLoading,
-        handsFailed,
-        canvasOpacity: document.querySelector('#cincon-arms-canvas') instanceof HTMLCanvasElement
-          ? getComputedStyle(document.querySelector('#cincon-arms-canvas')!).opacity
-          : 'missing',
-        status: status.textContent || ''
-      })
-    };
-  }
   // Preload and reveal the arms independently of face-scene readiness.
   // Attack buttons remain disabled until the character can receive hit events.
   void loadHands();
