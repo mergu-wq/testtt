@@ -5,7 +5,7 @@
   "decision_id": "b2365e18-52d2-4c23-95a6-985b6c09c4da",
   "model_choice_reason": "Single-request output schema explicitly provides rigged_character_glb and supports include_fingers=true, A-pose, PBR, remeshing and GLB output. This avoids a separate OBJ-to-GLB conversion and rigging request.",
   "input": {
-    "prompt": "Photorealistic adult male full-body game character in a neutral symmetrical A-pose, front-facing. Anatomically correct proportions, both arms held slightly away from the torso with relaxed open hands and individually separated fingers and thumbs. Plain fitted charcoal-black short-sleeve cotton T-shirt with clear sleeve hems, natural cloth folds and no logo. Exposed upper arms, forearms, wrists and hands in natural medium-light warm human skin with subtle pores and realistic colour variation. Bare hands, five distinct fingers and visible thumbs. Clearly distinguish skin from cotton fabric, clean UVs and physically based surface detail. Neutral studio lighting. No props or weapons.",
+    "prompt": "Photorealistic adult male full-body game character in a neutral symmetrical A-pose, full body facing the camera, anatomical front oriented toward local negative Z (Blender forward axis), Y up, feet on ground plane. Anatomically correct proportions, both arms held slightly away from the torso with relaxed open hands and individually separated fingers and thumbs. Plain fitted charcoal-black short-sleeve cotton T-shirt with clear sleeve hems, natural cloth folds and no logo. Exposed upper arms, forearms, wrists and hands in natural medium-light warm human skin with subtle pores and realistic colour variation. Bare hands, five distinct fingers and visible thumbs. Clearly distinguish skin from cotton fabric, clean UVs and physically based surface detail. Neutral studio lighting. No props or weapons.",
     "mode": "full",
     "topology": "triangle",
     "target_polycount": 50000,
@@ -37,8 +37,9 @@
   "constraints": {
     "file_target": "under 15 MiB after optimisation",
     "rig": "both arms, elbows, wrists, hands and individually rigged fingers",
-    "render": "upper chest, shoulders, short shirt sleeves, exposed forearms and hands",
-    "surface": "natural skin and matte cotton shirt, distinct via material slots or roughness map"
+    "render": "runtime crop retains upper chest, shoulders, short shirt sleeves, exposed forearms and hands using Mixamo spine/arm skin weights; head and legs are excluded from the rendered geometry",
+    "surface": "natural skin and matte cotton shirt, distinct via material slots or roughness map",
+    "orientation": "front faces local negative Z, Y up"
   },
   "account_block": {
     "code": "balance_exhausted",
@@ -51,5 +52,6 @@
     "current_request_submitted": false,
     "retry_policy": "Do not retry any paid generation until the account owner confirms credits were added and a read-only account check returns ready."
   },
-  "submission_attempted": false
+  "submission_attempted": false,
+  "runtime_integration": "Automatically selects this model when staged; legacy model remains fallback. The runtime crops head/legs triangles by skin-weight influence and retargets Mixamo arm/forearm/hand/finger bones to the existing boxing controller."
 }
