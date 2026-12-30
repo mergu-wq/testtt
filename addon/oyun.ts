@@ -219,6 +219,14 @@ function mount(api: NobodyApi): void {
   });
 
   const check = (): void => {
+    // Keep the detailed loader failure visible. Previously this 300ms poll replaced
+    // the actual stage/error and retry button with a generic "hits stopped" message,
+    // hiding the information needed to diagnose a failed WebGL/GLTF load.
+    if (handsFailed) {
+      syncButtons();
+      status.className = 'error';
+      return;
+    }
     const phase = api.durum.evre;
     if (phase === 'isik') {
       ready = true;
