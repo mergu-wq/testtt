@@ -13,7 +13,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; guardMode?: string; guardLeftNdc?: number[]; guardRightNdc?: number[]; guardLeftTargetNdc?: number[]; guardRightTargetNdc?: number[]; guardLeftTipNdc?: number[]; guardRightTipNdc?: number[]; guardLeftControlNdc?: number[]; guardRightControlNdc?: number[]; guardLeftWristBaseNdc?: number[]; guardRightWristBaseNdc?: number[]; guardFistCurl?: number; guardReachFallback?: boolean; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; samplePixelCoverage?: () => { width: number; height: number; visiblePixels: number; leftVisiblePixels: number; rightVisiblePixels: number; maxAlpha: number }; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; guardMode?: string; guardLeftNdc?: number[]; guardRightNdc?: number[]; guardLeftTargetNdc?: number[]; guardRightTargetNdc?: number[]; guardLeftTipNdc?: number[]; guardRightTipNdc?: number[]; guardLeftControlNdc?: number[]; guardRightControlNdc?: number[]; guardLeftWristBaseNdc?: number[]; guardRightWristBaseNdc?: number[]; guardFistCurl?: number; guardReachFallback?: boolean; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
   }
 }
 
@@ -851,7 +851,42 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       if (window.__cinconArms) window.__cinconArms.debug = cameraDebug;
     };
     window.addEventListener('resize', resize, { passive: true });
-    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: cameraDebug, showTest: setVisible, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
+    // Read a tiny offscreen render of the actual skinned arms. Canvas opacity and
+    // frame counters alone can pass even when the renderer only clears transparent
+    // pixels; this reports actual mesh coverage on both screen halves.
+    const samplePixelCoverage = (): { width: number; height: number; visiblePixels: number; leftVisiblePixels: number; rightVisiblePixels: number; maxAlpha: number } => {
+      const width = 160, height = 100;
+      const target = new THREE.WebGLRenderTarget(width, height, {
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+        depthBuffer: true,
+        stencilBuffer: false
+      });
+      const previousTarget = renderer!.getRenderTarget();
+      try {
+        renderer!.setRenderTarget(target);
+        renderer!.clear(true, true, true);
+        renderer!.render(scene, camera);
+        const pixels = new Uint8Array(width * height * 4);
+        renderer!.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+        let visiblePixels = 0, leftVisiblePixels = 0, rightVisiblePixels = 0, maxAlpha = 0;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const alpha = pixels[(y * width + x) * 4 + 3];
+            if (alpha > 24) {
+              visiblePixels++;
+              if (x < width / 2) leftVisiblePixels++; else rightVisiblePixels++;
+              if (alpha > maxAlpha) maxAlpha = alpha;
+            }
+          }
+        }
+        return { width, height, visiblePixels, leftVisiblePixels, rightVisiblePixels, maxAlpha };
+      } finally {
+        renderer!.setRenderTarget(previousTarget);
+        target.dispose();
+      }
+    };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: cameraDebug, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
 
     return {
       state: 'ready',
