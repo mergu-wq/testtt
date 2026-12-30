@@ -86,7 +86,7 @@ function mount(api: NobodyApi): void {
   let ready = false;
   const syncButtons = (): void => {
     for (const button of Array.from(buttons.querySelectorAll('button'))) {
-      button.disabled = !ready || !hands || busy;
+      button.disabled = !hands || handsLoading || handsFailed || busy;
       button.setAttribute('aria-disabled', button.disabled ? 'true' : 'false');
     }
   };
@@ -117,13 +117,7 @@ function mount(api: NobodyApi): void {
   };
 
   const doHit = async (hit: Hit): Promise<void> => {
-    if (!ready || busy) {
-      if (!ready && hands) {
-        status.textContent = '3D BOKS GARDI AKTIF · KARAKTER HENÜZ HAZIR DEĞİL';
-        status.className = 'ready';
-      }
-      return;
-    }
+    if (busy) return;
     // Never send a face-only hit and show only an emoji when the visible fist rig
     // is missing. This was the misleading fallback users experienced.
     if (!hands) {
@@ -148,6 +142,9 @@ function mount(api: NobodyApi): void {
           if (settled) return;
           settled = true;
           if (fallbackTimer) window.clearTimeout(fallbackTimer);
+          // The first-person strike remains playable while the face/WebGPU scene loads.
+          // Facial physics is sent only if the live face API has reached its ready phase.
+          if (!ready) { resolve(); return; }
           void api.cagri('cinconDarbe', hit.region, side, hit.force).then(() => resolve(), reject);
         };
         // The 3D movement is the authoritative attack. The face reaction is sent
@@ -161,7 +158,9 @@ function mount(api: NobodyApi): void {
       hitFx.classList.remove('play');
       void hitFx.offsetWidth;
       hitFx.classList.add('play');
-      status.textContent = hit.title.toLocaleUpperCase('tr-TR') + '!';
+      status.textContent = ready
+        ? hit.title.toLocaleUpperCase('tr-TR') + '!'
+        : '3D ' + hit.title.toLocaleUpperCase('tr-TR') + ' · YÜZ MOTORU BEKLENİYOR';
       status.className = 'ready';
     } catch (error) {
       status.textContent = 'Darbe gönderilemedi. Karakteri yeniden yükle.';
@@ -217,7 +216,9 @@ function mount(api: NobodyApi): void {
       hands?.visible(true);
       syncButtons();
       const detail = document.documentElement.dataset.cinconGpuError;
-      status.textContent = detail ? ('GPU: ' + detail.slice(0, 115)) : 'WebGPU yüzü başlatılamadı. Chrome / Edge ve donanım hızlandırmayı kontrol et.';
+      status.textContent = detail
+        ? ('3D ELLER AKTİF · YÜZ GPU HATASI: ' + detail.slice(0, 90))
+        : '3D ELLER AKTİF · YÜZ MOTORU BAŞLATILAMADI';
       status.title = detail || 'WebGPU yüzü başlatılamadı';
       status.className = 'error';
     } else {
@@ -232,8 +233,8 @@ function mount(api: NobodyApi): void {
       }
     }
   };
-  // Preload and reveal the arms independently of face-scene readiness.
-  // Attack buttons remain disabled until the character can receive hit events.
+  // Preload, reveal and allow first-person strike animation independently of the
+  // face-scene startup. Face deformation is added automatically when phase === 'isik'.
   void loadHands();
   check();
   window.setInterval(check, 300);
