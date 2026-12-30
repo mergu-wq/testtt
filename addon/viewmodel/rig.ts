@@ -29,7 +29,7 @@ export interface LoadCinconViewModelOptions {
 }
 
 const defaultModelUrl = (): string => typeof window !== 'undefined'
-  ? new URL('/cincon-viewmodel/model.glb', window.location.href).href
+  ? new URL('cincon-viewmodel/model.glb', window.location.href).href
   : '/cincon-viewmodel/model.glb';
 
 const BONE_ALIASES: Record<CinconRigSide, Record<CinconRigSegment, string[]>> = {

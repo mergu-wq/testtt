@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-const ASSET_ROOT = new URL('/cincon-arms/', window.location.href).href;
+const ASSET_ROOT = new URL('cincon-arms/', window.location.href).href;
 const JOINT_STRIDE = 49; // 12 quaternions + one hip lift, Int16 packed.
 type ClipName = keyof typeof MOCAP;
 type Clip = { n: number; data: Float32Array; duration: number; impactTime: number };
@@ -173,7 +173,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
 
     let model: THREE.Group = new THREE.Group();
     let isV2 = false;
-    const v2Url = new URL('/cincon-viewmodel/model.glb', window.location.href).href;
+    const v2Url = new URL('cincon-viewmodel/model.glb', window.location.href).href;
     loadStage = 'probe-photorealistic-viewmodel-v2';
     try {
       const probe = await fetch(v2Url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
