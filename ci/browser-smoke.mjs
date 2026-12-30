@@ -85,6 +85,9 @@ try {
     if (!actualMeshName.includes('arms') && actualMeshName !== 'object_11') {
       throw new Error('The default game did not load the dedicated arms mesh: ' + JSON.stringify(armsMeshes));
     }
+    if (armsMeshes[0].vertices < 8000 || armsMeshes[0].triangles < 12000 || armsMeshes[0].skeletonJoints < 80) {
+      throw new Error('The Object_11 scene node is not the full skinned arms mesh: ' + JSON.stringify(armsMeshes[0]));
+    }
   }
   if (armsInfo.debug?.modelMode === 'v2') {
     const visibleNames = new Set(armsMeshes.map((mesh) => mesh.name));
