@@ -57,7 +57,7 @@ try {
   console.log('Staged photorealistic Cincon viewmodel v2.');
 } catch (error) {
   if (error?.code !== 'ENOENT') throw error;
-  console.log('Photorealistic viewmodel v2 is not bundled yet; legacy arms remain active.');
+  console.log('Photorealistic viewmodel v2 is not bundled yet; code-generated anatomical arms are used.');
 }
 
 // Three.js is used only by the transparent first-person arms overlay.

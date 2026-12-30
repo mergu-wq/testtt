@@ -28,6 +28,7 @@ generated.root.traverse((object) => {
   if (material?.name) materials.set(material.name, material);
 });
 assert.ok(meshes >= 40, 'anatomy should be built from multiple anatomical surfaces');
+assert.ok(meshes <= 65, 'static surfaces should be merged per bone to reduce draw calls');
 assert.ok(vertices >= 8000, 'generated anatomy should have dense enough geometry');
 assert.ok(triangles >= 14000, 'generated anatomy should have enough surface triangles');
 assert.ok(bones >= 35, 'both arms and finger rigs should be present');

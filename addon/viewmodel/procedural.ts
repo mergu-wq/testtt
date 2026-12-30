@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CinconHumanoidRig } from './rig.js';
 
 export interface ProceduralBoxingArms {
@@ -194,6 +195,58 @@ function addSoftForm(parent: THREE.Object3D, material: THREE.Material, name: str
 function addCurve(parent: THREE.Object3D, points: THREE.Vector3[], radius: number, material: THREE.Material, name: string): void {
   const curve = new THREE.CatmullRomCurve3(points);
   addMesh(parent, new THREE.TubeGeometry(curve, 28, radius, 7, false), material, name);
+}
+
+
+/**
+ * Merge static surfaces that share a parent bone and material. Their local transforms
+ * are baked into the merged geometry, so the bone still drives the whole anatomical
+ * section while the renderer issues far fewer draw calls.
+ */
+function mergeBoneDrawCalls(root: THREE.Group): number {
+  const bones: THREE.Bone[] = [];
+  root.traverse((object) => {
+    if ((object as THREE.Bone).isBone) bones.push(object as THREE.Bone);
+  });
+  let mergedGroups = 0;
+  for (const bone of bones) {
+    const byMaterial = new Map<THREE.Material, THREE.Mesh[]>();
+    for (const child of [...bone.children]) {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry?.getAttribute('position')) continue;
+      const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      const items = byMaterial.get(material) ?? [];
+      items.push(mesh);
+      byMaterial.set(material, items);
+    }
+    for (const [material, meshes] of byMaterial) {
+      if (meshes.length < 2) continue;
+      const transformed = meshes.map((mesh) => {
+        mesh.updateMatrix();
+        const geometry = mesh.geometry.clone();
+        geometry.applyMatrix4(mesh.matrix);
+        return geometry;
+      });
+      const merged = mergeGeometries(transformed, false);
+      for (const geometry of transformed) geometry.dispose();
+      if (!merged) continue;
+      merged.computeBoundingBox();
+      merged.computeBoundingSphere();
+      const replacement = new THREE.Mesh(merged, material);
+      replacement.name = 'merged-' + bone.name + '-' + material.name;
+      replacement.frustumCulled = false;
+      replacement.castShadow = false;
+      replacement.receiveShadow = false;
+      bone.add(replacement);
+      for (const mesh of meshes) {
+        bone.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      mergedGroups++;
+    }
+  }
+  root.updateMatrixWorld(true);
+  return mergedGroups;
 }
 
 function makeFingerFrame(side: 'L' | 'R'): THREE.Quaternion {
@@ -417,6 +470,9 @@ export function createProceduralBoxingArms(): ProceduralBoxingArms {
 
   const left = createArmSide(root, 'L', skin, fabric, nail, crease);
   const right = createArmSide(root, 'R', skin, fabric, nail, crease);
+  const mergedDrawGroups = mergeBoneDrawCalls(root);
+  root.userData.mergedDrawGroups = mergedDrawGroups;
+  root.userData.renderMeshCount = (() => { let count = 0; root.traverse((object) => { if ((object as THREE.Mesh).isMesh) count++; }); return count; })();
   root.updateMatrixWorld(true);
 
   let disposed = false;

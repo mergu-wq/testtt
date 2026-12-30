@@ -149,11 +149,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
   let proceduralModel: ProceduralBoxingArms | undefined;
   let activeRig: CinconHumanoidRig | undefined;
   let modelMode: 'legacy' | 'v2' | 'procedural' = 'legacy';
+  let pixelRatioCap = 1.5;
   let loadStage = 'create-webgl-renderer';
   try {
     loadStage = 'configure-webgl-renderer';
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -176,7 +177,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     loadStage = 'probe-photorealistic-viewmodel-v2';
     try {
       const probe = await fetch(v2Url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
-      if (probe.ok) {
+      const probeType = (probe.headers.get('content-type') ?? '').toLowerCase();
+      const hasBinaryModel = probe.ok && !probeType.includes('text/html');
+      if (hasBinaryModel) {
         loadStage = 'load-photorealistic-viewmodel-v2';
         v2Model = await loadCinconViewModelV2({ url: v2Url });
         model = v2Model.root;
@@ -192,7 +195,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         console.info('[CINCON_VIEWMODEL_V2]', 'asset not present; building code-generated anatomy', probe.status);
       }
     } catch (error) {
-      console.warn('[CINCON_VIEWMODEL_V2]', 'asset rejected; using legacy arms', error);
+      console.warn('[CINCON_VIEWMODEL_V2]', 'asset rejected; will try code-generated anatomy', error);
       v2Model?.dispose();
       v2Model = undefined;
       activeRig = undefined;
@@ -207,6 +210,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         model = proceduralModel.root;
         activeRig = proceduralModel.rig;
         modelMode = 'procedural';
+        pixelRatioCap = 1.25;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
         isV2 = true;
         console.info('[CINCON_PROCEDURAL_ARMS]', 'built', {
           leftFingerJoints: activeRig.leftFingerJoints.length,
@@ -852,7 +858,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       lastFrame = now;
       mixer.update(dt);
       if (running) {
-        running.time += dt * running.speed;
+        // Use an absolute monotonic clock for the mocap timeline. A slow render frame
+        // must not make the punch drift behind its scheduled contact time.
+        running.time = Math.max(0, (now - running.startedAt) / 1000) * running.speed;
         const active = running;
         const clip = decodeClip(active.name);
         if (!active.impactTriggered && active.time >= active.impactTime) triggerImpact(active, 'frame');
@@ -986,7 +994,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     document.addEventListener('visibilitychange', onVisibilityChange);
     loadStage = 'start-first-person-render-loop';
     const resize = (): void => {
-      renderer!.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer!.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
       renderer!.setSize(window.innerWidth, window.innerHeight, false);
       cameraDebug = frameArmsCamera();
       if (window.__cinconArms) window.__cinconArms.debug = cameraDebug;
