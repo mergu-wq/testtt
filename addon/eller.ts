@@ -15,7 +15,7 @@ export interface CinconArmsController {
 }
 declare global {
   interface Window {
-    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; stage?: string; errorDetail?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; samplePixelCoverage?: () => { width: number; height: number; visiblePixels: number; leftVisiblePixels: number; rightVisiblePixels: number; maxAlpha: number }; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; guardMode?: string; guardLeftNdc?: number[]; guardRightNdc?: number[]; guardLeftTargetNdc?: number[]; guardRightTargetNdc?: number[]; guardLeftTipNdc?: number[]; guardRightTipNdc?: number[]; guardLeftControlNdc?: number[]; guardRightControlNdc?: number[]; guardLeftWristBaseNdc?: number[]; guardRightWristBaseNdc?: number[]; guardFistCurl?: number; guardReachFallback?: boolean; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
+    __cinconArms?: { state: string; lastMove: string; model: string; error?: string; stage?: string; errorDetail?: string; debug?: Record<string, unknown>; showTest?: (show: boolean) => void; samplePixelCoverage?: () => { width: number; height: number; visiblePixels: number; leftVisiblePixels: number; rightVisiblePixels: number; maxAlpha: number }; renderFrames?: number; rendering?: boolean; renderStallRecoveries?: number; renderLoopRestarts?: number; guardMode?: string; guardLeftNdc?: number[]; guardRightNdc?: number[]; guardLeftTargetNdc?: number[]; guardRightTargetNdc?: number[]; guardLeftTipNdc?: number[]; guardRightTipNdc?: number[]; guardLeftControlNdc?: number[]; guardRightControlNdc?: number[]; guardLeftWristBaseNdc?: number[]; guardRightWristBaseNdc?: number[]; guardLeftShoulderNdc?: number[]; guardRightShoulderNdc?: number[]; guardLeftElbowNdc?: number[]; guardRightElbowNdc?: number[]; guardLeftElbowAngle?: number; guardRightElbowAngle?: number; guardLeftFistAlignmentDeg?: number; guardRightFistAlignmentDeg?: number; guardFistCurl?: number; guardReachFallback?: boolean; fallbackFrameCount?: number; lastFrameScheduler?: string; animationState?: 'idle' | 'playing' | 'recovering'; clipCompleted?: boolean; recoveryComplete?: boolean; recoveryProgress?: number; restPoseError?: number; lastRenderAt?: number; hitTest?: (move: CinconMove, side: CinconHandSide, onImpact?: () => void) => void; animationFrames?: number; poseDelta?: number; animationProgress?: number; activeClip?: string; impactFired?: boolean; impactExpected?: number; impactActual?: number; impactError?: number; impactAnimationActual?: number; impactAnimationError?: number; impactSource?: 'frame' | 'timer' | 'end' };
   }
 }
 
@@ -426,21 +426,25 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const rightControl = new THREE.Bone();
       rightControl.name = 'CinconHandControlRight';
       model.add(leftControl, rightControl);
+      // Rocketbox's exported "Left" and "Right" labels are mirrored in its
+      // first-person rest pose: the LeftArm chain is physically on screen-right
+      // and the RightArm chain is on screen-left. Map by measured placement,
+      // not by the source labels, or the arms cross in front of the opponent.
       bones = {
-        armL: activeRig.left.upperArm,
-        armR: activeRig.right.upperArm,
-        armEndL: activeRig.left.hand,
-        armEndR: activeRig.right.hand,
+        armL: activeRig.right.upperArm,
+        armR: activeRig.left.upperArm,
+        armEndL: activeRig.right.hand,
+        armEndR: activeRig.left.hand,
         handControlL: leftControl,
         handControlR: rightControl,
-        upperL: activeRig.left.upperArm,
-        foreL: activeRig.left.forearm,
-        upperR: activeRig.right.upperArm,
-        foreR: activeRig.right.forearm,
-        handL: activeRig.left.hand,
-        handR: activeRig.right.hand,
-        fingersL: activeRig.leftFingerJoints,
-        fingersR: activeRig.rightFingerJoints
+        upperL: activeRig.right.upperArm,
+        foreL: activeRig.right.forearm,
+        upperR: activeRig.left.upperArm,
+        foreR: activeRig.left.forearm,
+        handL: activeRig.right.hand,
+        handR: activeRig.left.hand,
+        fingersL: activeRig.rightFingerJoints,
+        fingersR: activeRig.leftFingerJoints
       };
     } else {
       bones = {
@@ -710,7 +714,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       // Boxing elbows flare naturally away from the torso. Use the camera's horizontal
       // axis as a stable pole vector, with a slight downward bias, rather than preserving
       // the old weapon-grip elbow plane.
-      const pole = cameraRight.clone().multiplyScalar(sideSign).addScaledVector(cameraUp, -0.16);
+      const pole = cameraUp.clone().negate().addScaledVector(cameraRight, sideSign * 0.34);
       pole.addScaledVector(direction, -pole.dot(direction));
       if (pole.lengthSq() < 1e-6) {
         pole.copy(elbow).sub(shoulder);
@@ -727,6 +731,15 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const elbowAfterUpper = fore.getWorldPosition(new THREE.Vector3());
       const wristAfterUpper = tip.getWorldPosition(new THREE.Vector3());
       rotateBoneWorldVector(fore, wristAfterUpper.clone().sub(elbowAfterUpper), target.clone().sub(targetElbow));
+      model.updateMatrixWorld(true);
+      if (modelMode === 'v2') {
+        const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
+        // The Rocketbox hand skeleton runs from wrist to index-finger tips along local +X.
+        // Rotate that axis onto the forearm/punch direction while preserving the natural palm roll.
+        const fingerDirection = new THREE.Vector3(1, 0, 0).applyQuaternion(handWorld).normalize();
+        const punchDirection = target.clone().sub(targetElbow).normalize();
+        rotateBoneWorldVector(hand, fingerDirection, punchDirection);
+      }
       model.updateMatrixWorld(true);
       return { upper, fore, tip, handControl, hand, target, targetNdc: [x, y], upperLength, foreLength, fallback };
     };
@@ -753,8 +766,28 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       }
       model.updateMatrixWorld(true);
       if (window.__cinconArms) {
-        const left = bones.handL.getWorldPosition(new THREE.Vector3()).project(camera);
-        const right = bones.handR.getWorldPosition(new THREE.Vector3()).project(camera);
+        const leftShoulderWorld = boxerGuard[0].upper.getWorldPosition(new THREE.Vector3());
+        const rightShoulderWorld = boxerGuard[1].upper.getWorldPosition(new THREE.Vector3());
+        const leftElbowWorld = boxerGuard[0].fore.getWorldPosition(new THREE.Vector3());
+        const rightElbowWorld = boxerGuard[1].fore.getWorldPosition(new THREE.Vector3());
+        const leftWristWorld = bones.handL.getWorldPosition(new THREE.Vector3());
+        const rightWristWorld = bones.handR.getWorldPosition(new THREE.Vector3());
+        const left = leftWristWorld.clone().project(camera);
+        const right = rightWristWorld.clone().project(camera);
+        const leftShoulder = leftShoulderWorld.clone().project(camera);
+        const rightShoulder = rightShoulderWorld.clone().project(camera);
+        const leftElbow = leftElbowWorld.clone().project(camera);
+        const rightElbow = rightElbowWorld.clone().project(camera);
+        const elbowAngle = (shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3): number =>
+          THREE.MathUtils.radToDeg(shoulder.clone().sub(elbow).angleTo(wrist.clone().sub(elbow)));
+        const fistAlignment = (hand: THREE.Bone, elbow: THREE.Vector3, wrist: THREE.Vector3): number => {
+          const fingerDirection = new THREE.Vector3(1, 0, 0).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).normalize();
+          return THREE.MathUtils.radToDeg(fingerDirection.angleTo(wrist.clone().sub(elbow).normalize()));
+        };
+        const leftElbowAngle = elbowAngle(leftShoulderWorld, leftElbowWorld, leftWristWorld);
+        const rightElbowAngle = elbowAngle(rightShoulderWorld, rightElbowWorld, rightWristWorld);
+        const leftFistAlignmentDeg = fistAlignment(bones.handL, leftElbowWorld, leftWristWorld);
+        const rightFistAlignmentDeg = fistAlignment(bones.handR, rightElbowWorld, rightWristWorld);
         const leftTip = boxerGuard[0].tip.getWorldPosition(new THREE.Vector3()).project(camera);
         const rightTip = boxerGuard[1].tip.getWorldPosition(new THREE.Vector3()).project(camera);
         const leftControl = boxerGuard[0].handControl.getWorldPosition(new THREE.Vector3()).project(camera);
@@ -773,6 +806,14 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         window.__cinconArms.guardRightControlNdc = pack(rightControl);
         window.__cinconArms.guardLeftWristBaseNdc = pack(leftBase);
         window.__cinconArms.guardRightWristBaseNdc = pack(rightBase);
+        window.__cinconArms.guardLeftShoulderNdc = pack(leftShoulder);
+        window.__cinconArms.guardRightShoulderNdc = pack(rightShoulder);
+        window.__cinconArms.guardLeftElbowNdc = pack(leftElbow);
+        window.__cinconArms.guardRightElbowNdc = pack(rightElbow);
+        window.__cinconArms.guardLeftElbowAngle = +leftElbowAngle.toFixed(2);
+        window.__cinconArms.guardRightElbowAngle = +rightElbowAngle.toFixed(2);
+        window.__cinconArms.guardLeftFistAlignmentDeg = +leftFistAlignmentDeg.toFixed(2);
+        window.__cinconArms.guardRightFistAlignmentDeg = +rightFistAlignmentDeg.toFixed(2);
         window.__cinconArms.guardFistCurl = guardFistCurl;
         window.__cinconArms.guardReachFallback = boxerGuard.some((guard) => guard.fallback);
       }
@@ -782,6 +823,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     for (const guard of boxerGuard) {
       basePose.set(guard.upper, guard.upper.quaternion.clone());
       basePose.set(guard.fore, guard.fore.quaternion.clone());
+      basePose.set(guard.hand, guard.hand.quaternion.clone());
     }
     syncBoxerHandsToForearms();
     applyFingerPose('L', guardFistCurl);

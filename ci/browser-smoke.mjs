@@ -62,15 +62,15 @@ try {
   // and the short-sleeve tee. The older procedural fallback is a merged mesh.
   const geometryPass = isProcedural
     ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 14000 && skeletonJoints >= 35
-    : armsMeshes.length >= 2 && armsMeshes.length <= 2 && totalVertices >= 1500 && totalTriangles >= 1200 && skeletonJoints >= 80;
+    : armsMeshes.length === 1 && totalVertices >= 1200 && totalTriangles >= 2000 && skeletonJoints >= 80;
   if (!geometryPass) {
     throw new Error('Expected a detailed, visible rigged first-person skin/shirt system: ' + JSON.stringify({ armsMeshes, totalVertices, totalTriangles, skeletonJoints }));
   }
   if (armsInfo.debug?.modelMode === 'v2') {
     const visibleNames = new Set(armsMeshes.map((mesh) => mesh.name));
-    if (!visibleNames.has('Skin_tee') || !visibleNames.has('Top_tee') ||
-        armsMeshes.some((mesh) => !['Skin_tee', 'Top_tee'].includes(mesh.name))) {
-      throw new Error('The first-person overlay must contain only bare arms/hands and shirt sleeves; torso meshes are forbidden: ' + JSON.stringify(armsMeshes));
+    if (!visibleNames.has('Skin_tee') || visibleNames.has('Top_tee') ||
+        armsMeshes.some((mesh) => mesh.name !== 'Skin_tee')) {
+      throw new Error('The first-person overlay must contain only the two skin arms/hands; fragmented shirt/torso geometry is forbidden: ' + JSON.stringify(armsMeshes));
     }
   }
   const armsMaterials = armsMeshes.flatMap((mesh) => mesh.materialMaps ?? []);
@@ -130,6 +130,14 @@ try {
     mode: window.__cinconArms?.guardMode ?? 'missing',
     left: window.__cinconArms?.guardLeftNdc ?? null,
     right: window.__cinconArms?.guardRightNdc ?? null,
+    leftShoulder: window.__cinconArms?.guardLeftShoulderNdc ?? null,
+    rightShoulder: window.__cinconArms?.guardRightShoulderNdc ?? null,
+    leftElbow: window.__cinconArms?.guardLeftElbowNdc ?? null,
+    rightElbow: window.__cinconArms?.guardRightElbowNdc ?? null,
+    leftElbowAngle: window.__cinconArms?.guardLeftElbowAngle ?? null,
+    rightElbowAngle: window.__cinconArms?.guardRightElbowAngle ?? null,
+    leftFistAlignmentDeg: window.__cinconArms?.guardLeftFistAlignmentDeg ?? null,
+    rightFistAlignmentDeg: window.__cinconArms?.guardRightFistAlignmentDeg ?? null,
     leftTarget: window.__cinconArms?.guardLeftTargetNdc ?? null,
     rightTarget: window.__cinconArms?.guardRightTargetNdc ?? null,
     leftTip: window.__cinconArms?.guardLeftTipNdc ?? null,
@@ -144,10 +152,18 @@ try {
   const validGuardPoint = (point) => Array.isArray(point) && point.length === 3 &&
     point.every(Number.isFinite) && Math.abs(point[0]) < 1 && Math.abs(point[1]) < 1 &&
     point[2] >= 0 && point[2] <= 1;
+  const correctSides = validGuardPoint(guardState.leftShoulder) && validGuardPoint(guardState.rightShoulder) &&
+    validGuardPoint(guardState.leftElbow) && validGuardPoint(guardState.rightElbow) &&
+    guardState.leftShoulder[0] < -0.05 && guardState.leftElbow[0] < -0.05 && guardState.left[0] < -0.12 &&
+    guardState.rightShoulder[0] > 0.05 && guardState.rightElbow[0] > 0.05 && guardState.right[0] > 0.12;
+  const naturalElbows = [guardState.leftElbowAngle, guardState.rightElbowAngle]
+    .every((angle) => Number.isFinite(angle) && angle >= 25 && angle <= 155);
+  const alignedFists = [guardState.leftFistAlignmentDeg, guardState.rightFistAlignmentDeg]
+    .every((angle) => Number.isFinite(angle) && angle <= 12);
   if (guardState.mode !== 'boxer' || !validGuardPoint(guardState.left) || !validGuardPoint(guardState.right) ||
-      guardState.left[0] >= -0.12 || guardState.right[0] <= 0.12 ||
+      !correctSides || !naturalElbows || !alignedFists ||
       guardState.fistCurl < 0.9 || guardState.reachFallback) {
-    throw new Error('First-person boxing guard is not correctly posed in front of the camera: ' + JSON.stringify(guardState));
+    throw new Error('First-person boxing guard must keep each shoulder/elbow/fist on its own side, bend both elbows and align the fists with the forearms: ' + JSON.stringify(guardState));
   }
 
   const animationCases = [
@@ -491,6 +507,7 @@ try {
     'ARMS_VISIBILITY=' + JSON.stringify(armsVisibility),
     'ARMS_PIXEL_COVERAGE=' + JSON.stringify(armPixelCoverage),
     'FIRST_PERSON_SCREENSHOT=' + firstPersonScreenshot,
+    'BOXER_GUARD=' + JSON.stringify(guardState),
     'ARMS_FRAMING=FIT',
     'ANIMATIONS=6/6',
     'PANEL_BUTTON_3D_HIT=' + JSON.stringify(uiHitState),

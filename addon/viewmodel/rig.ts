@@ -117,6 +117,7 @@ export function cropCinconViewModelToArms(root: THREE.Object3D): { keptTriangles
     const mesh = object as THREE.SkinnedMesh;
     if (!mesh.isMesh) return;
 
+    if (!mesh.visible) return;
     if (!mesh.isSkinnedMesh || !mesh.skeleton) {
       if (DROP_BODY.test(mesh.name)) mesh.visible = false;
       return;
@@ -260,7 +261,7 @@ function applyFirstPersonTeeOutfit(root: THREE.Object3D): void {
     ['Skin_formal', false],
     ['Skin_shirt', false],
     ['Top_shirt', false],
-    ['Top_tee', true],
+    ['Top_tee', false],
     ['Skin_tee', true],
     ['Trousers', false],
     ['Shoes', false]
