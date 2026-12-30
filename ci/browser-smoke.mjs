@@ -78,8 +78,13 @@ try {
   if (!geometryPass) {
     throw new Error('Expected the complete authored first-person arms pair with hands and a real rig: ' + JSON.stringify({ armsMeshes, totalVertices, totalTriangles, skeletonJoints, modelMode: armsInfo.debug?.modelMode }));
   }
-  if (isLegacyFpsArms && !String(armsMeshes[0]?.name ?? '').toLowerCase().includes('arms')) {
-    throw new Error('The default game did not load the dedicated arms mesh: ' + JSON.stringify(armsMeshes));
+  if (isLegacyFpsArms) {
+    const actualMeshName = String(armsMeshes[0]?.name ?? '').toLowerCase();
+    // GLTFLoader uses the scene node name (Object_11) for the SkinnedMesh;
+    // the GLTF mesh definition itself is named "arms_arms_0".
+    if (!actualMeshName.includes('arms') && actualMeshName !== 'object_11') {
+      throw new Error('The default game did not load the dedicated arms mesh: ' + JSON.stringify(armsMeshes));
+    }
   }
   if (armsInfo.debug?.modelMode === 'v2') {
     const visibleNames = new Set(armsMeshes.map((mesh) => mesh.name));
