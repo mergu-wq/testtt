@@ -17,6 +17,8 @@
     "ciOutput": "upstream/public/cincon-viewmodel/model.glb",
     "maxBytes": 15728640,
     "nativeMeshes": 3,
+    "glbMeshes": 4,
+    "skinnedSleeveMeshes": 2,
     "skinnedArmMeshes": 2,
     "jointsPerArm": 26,
     "fingerChainsPerArm": 5,
