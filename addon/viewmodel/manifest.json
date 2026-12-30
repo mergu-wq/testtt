@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "status": "pending_asset_generation",
   "asset": {
-    "sourcePath": "upstream/public/cincon-viewmodel/model.glb",
+    "sourcePath": "addon/viewmodel/assets/model.glb",
     "runtimeUrl": "/cincon-viewmodel/model.glb",
     "format": "glTF 2.0 binary",
     "maxBytes": 15728640,
@@ -24,7 +24,8 @@
     "separateMaterials": [
       "skin",
       "shirt"
-    ]
+    ],
+    "stagedPath": "upstream/public/cincon-viewmodel/model.glb"
   },
   "visibleParts": [
     "upper-chest",
@@ -68,5 +69,5 @@
       "metallic": "linear"
     }
   },
-  "note": "This is a technical contract only. It is not a generated asset."
+  "note": "Technical contract only; generated GLB is not present yet."
 }

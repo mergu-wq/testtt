@@ -10,10 +10,10 @@ The current `cincon-arms` asset is extracted from the Sketchfab model "FPS AK-74
 
 1. Generate a complete adult human in a neutral A-pose. Keep both arms separated from the torso and fingers naturally spaced. Use a plain short-sleeve cotton T-shirt, exposed natural skin from sleeve hem to fingertips, no gloves, no jewelry, no tattoos, no props.
 2. Produce a textured PBR mesh at 30k–60k triangles (target 50k) with 2K maps. Keep skin and shirt as separate material slots. Geometry must preserve individual fingers and the thumb web.
-3. Rig the full human first; automated humanoid riggers are more reliable with a complete figure than with a detached pair of arms. Then create a viewmodel export retaining the upper chest/shoulder/arms/hands and all required joints. Remove head/legs from visible geometry, not the armature hierarchy needed for deformation.
+3. Rig the full human first; automated humanoid riggers are more reliable with a complete figure than with a detached pair of arms. Then create a viewmodel export retaining the upper chest/shoulder/arms/hands and all required joints. Remove head/legs from visible geometry, not the armature hierarchy needed for deformation. Keep the chest and shoulder geometry continuous with both sleeves.
 4. In Blender, inspect both sides and the underside. Correct shoulder/elbow/wrist weights, finger hinges, normals, sleeve openings and any cloth intersections. Set the export rest pose to a neutral A-pose; the runtime builds the boxer guard from that pose.
 5. Export GLB 2.0 with embedded textures, skin weights, normals, tangents and separate skin/fabric materials. Compress textures to KTX2 where practical and geometry with Meshopt. Keep the finished asset under 15 MB; aim lower where visual quality permits.
-6. Place the final file at `public/cincon-viewmodel/model.glb` in the temporary upstream build. The runtime URL is `/cincon-viewmodel/model.glb`.
+6. Place the final file at `addon/viewmodel/assets/model.glb` in this repository. `ci/apply-addon.mjs` copies it into `upstream/public/cincon-viewmodel/model.glb`; the runtime URL is `/cincon-viewmodel/model.glb`.
 
 ## Required anatomy and rig
 
@@ -46,3 +46,9 @@ The current overlay remains the fallback while v2 is pending. Once a GLB passes 
 ## Current status
 
 `pending_asset_generation`. The 3D generation request was rejected before submission because the connected fal account has no credits. No new asset has been generated and no production asset has been committed.
+
+## Guardrails
+
+- The v2 module is copied into the temporary source tree for TypeScript checking, but it is not imported into the live game yet.
+- The current military FPS arms asset stays as a temporary fallback; do not rename it or report it as photorealistic skin/shirt.
+- The v2 GLB is staged only when `addon/viewmodel/assets/model.glb` exists locally in the repository.

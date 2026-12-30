@@ -59,7 +59,16 @@ const skinnedPrimitives = primitives.filter((primitive) =>
   Object.prototype.hasOwnProperty.call(primitive.attributes ?? {}, 'JOINTS_0') &&
   Object.prototype.hasOwnProperty.call(primitive.attributes ?? {}, 'WEIGHTS_0')
 );
+const accessors = json.accessors ?? [];
 const jointCount = Math.max(0, ...skins.map((skin) => (skin.joints ?? []).length));
+const triangleCount = primitives.reduce((sum, primitive) => {
+  const accessorIndex = primitive.indices ?? primitive.attributes?.POSITION;
+  const count = Number(accessors[accessorIndex]?.count ?? 0);
+  const mode = primitive.mode ?? 4;
+  if (mode === 4) return sum + Math.floor(count / 3);
+  if (mode === 5 || mode === 6) return sum + Math.max(0, count - 2);
+  return sum;
+}, 0);
 const materialNames = materials.map((material) => String(material.name ?? '').toLowerCase());
 const hasSkin = materialNames.some((name) => /(skin|flesh|body)/i.test(name));
 const hasShirt = materialNames.some((name) => /(shirt|cloth|fabric|cotton)/i.test(name));
@@ -76,28 +85,39 @@ for (const [label, aliases] of [
   ['right hand', ['righthand', 'handr']]
 ]) if (!containsAny(aliases)) missing.push(label);
 
-const fingerNames = names.filter((name) => /(thumb|index|middle|ring|pinky|little|finger)/i.test(name));
+const leftFingerNames = names.filter((name) => /lefthand.*(thumb|index|middle|ring|pinky|little|finger)|handl.*(thumb|index|middle|ring|pinky|little|finger)/i.test(name));
+const rightFingerNames = names.filter((name) => /righthand.*(thumb|index|middle|ring|pinky|little|finger)|handr.*(thumb|index|middle|ring|pinky|little|finger)/i.test(name));
+const fingerNames = [...new Set([...leftFingerNames, ...rightFingerNames])];
+const namedMaterials = materials.map((material) => ({
+  name: String(material.name ?? '').toLowerCase(),
+  hasBaseColor: Boolean(material.pbrMetallicRoughness?.baseColorTexture),
+  hasNormal: Boolean(material.normalTexture)
+}));
+const skinMaterial = namedMaterials.find((material) => /(skin|flesh|body)/i.test(material.name));
+const shirtMaterial = namedMaterials.find((material) => /(shirt|cloth|fabric|cotton)/i.test(material.name));
 const checks = {
   meshes: meshes.length > 0,
   skinnedPrimitives: skinnedPrimitives.length > 0,
   jointCount: jointCount >= 35,
-  skinAndShirtMaterials: hasSkin && hasShirt,
+  skinAndShirtMaterials: hasSkin && hasShirt && Boolean(skinMaterial?.hasBaseColor) && Boolean(shirtMaterial?.hasBaseColor),
+  normalMaps: namedMaterials.some((material) => material.hasNormal),
   images: images.length >= 2,
   requiredArmBones: missing.length === 0,
-  fingerJoints: fingerNames.length >= 20,
+  fingerJoints: leftFingerNames.length >= 10 && rightFingerNames.length >= 10,
   noWeaponNodes: forbiddenNames.length === 0,
-  triangleBudget: primitives.reduce((sum, primitive) => sum + (primitive.indices ? 1 : 1), 0) > 0
+  triangleBudget: triangleCount >= 20000 && triangleCount <= 120000
 };
 const problems = [];
 if (!checks.meshes) problems.push('No mesh objects.');
 if (!checks.skinnedPrimitives) problems.push('No skinned primitives with JOINTS_0 and WEIGHTS_0.');
 if (!checks.jointCount) problems.push('Expected at least 35 skin joints; found ' + jointCount + '.');
-if (!checks.skinAndShirtMaterials) problems.push('Separate material names containing skin/flesh/body and shirt/cloth/fabric/cotton are required.');
+if (!checks.skinAndShirtMaterials) problems.push('Separate skin and shirt materials with base-colour maps are required.');
+if (!checks.normalMaps) problems.push('At least one normal map is required; normal maps on both skin and shirt are preferred.');
 if (!checks.images) problems.push('At least two embedded or referenced texture images are required.');
 if (!checks.requiredArmBones) problems.push('Missing semantic arm joints: ' + missing.join(', '));
-if (!checks.fingerJoints) problems.push('Expected at least 20 named finger joints; found ' + fingerNames.length + '.');
+if (!checks.fingerJoints) problems.push('Expected at least 10 named finger joints per hand; found ' + leftFingerNames.length + ' left and ' + rightFingerNames.length + ' right.');
 if (!checks.noWeaponNodes) problems.push('Weapon-like nodes must not ship in the first-person viewmodel: ' + forbiddenNames.join(', '));
-if (!checks.triangleBudget) problems.push('No triangle primitives found.');
+if (!checks.triangleBudget) problems.push('Expected 20k–120k triangles for the browser viewmodel; found ' + triangleCount + '.');
 
 const report = [
   'VIEWMODEL_V2=' + (problems.length ? 'FAILED' : 'PASS'),
@@ -108,7 +128,9 @@ const report = [
   'JOINTS=' + jointCount,
   'MATERIALS=' + materialNames.join(', '),
   'TEXTURE_IMAGES=' + images.length,
-  'FINGER_JOINT_NAMES=' + fingerNames.length,
+  'TRIANGLES=' + triangleCount,
+  'LEFT_FINGER_JOINTS=' + leftFingerNames.length,
+  'RIGHT_FINGER_JOINTS=' + rightFingerNames.length,
   'CHECKS=' + JSON.stringify(checks),
   ...(problems.length ? ['PROBLEMS=' + problems.join(' | ')] : [])
 ].join('\n') + '\n';

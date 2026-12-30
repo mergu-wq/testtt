@@ -124,9 +124,13 @@ export async function loadCinconViewModelV2(
 ): Promise<CinconViewModelV2> {
   const loader = new GLTFLoader();
   const url = options.url ?? DEFAULT_URL;
-  const gltf = await loader.loadAsync(url, undefined, undefined, (error) => {
+  let gltf: GLTF;
+  try {
+    gltf = await loader.loadAsync(url);
+  } catch (error) {
     console.error('[CINCON_VIEWMODEL_V2_LOAD]', url, error);
-  });
+    throw error;
+  }
   if (options.signal?.aborted) throw new DOMException('Viewmodel load aborted.', 'AbortError');
 
   const root = gltf.scene;
@@ -157,6 +161,18 @@ export async function loadCinconViewModelV2(
   const quality = configurePbr(root);
   if (options.parent) options.parent.add(root);
 
+  const ownedTextures = new Set<THREE.Texture>();
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const material of (Array.isArray(mesh.material) ? mesh.material : [mesh.material])) {
+      const value = material as THREE.MeshStandardMaterial;
+      for (const texture of [value.map, value.normalMap, value.roughnessMap, value.metalnessMap, value.aoMap, value.emissiveMap]) {
+        if (texture) ownedTextures.add(texture);
+      }
+    }
+  });
+
   let disposed = false;
   return {
     gltf,
@@ -174,6 +190,7 @@ export async function loadCinconViewModelV2(
         mesh.geometry.dispose();
         for (const material of (Array.isArray(mesh.material) ? mesh.material : [mesh.material])) material.dispose();
       });
+      for (const texture of ownedTextures) texture.dispose();
     }
   };
 }

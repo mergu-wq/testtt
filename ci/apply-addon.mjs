@@ -38,6 +38,30 @@ for (const asset of ['eller.ts', 'mocap.ts']) {
   await fs.writeFile(path.join(root, 'src/cincon', asset), contents, 'utf8');
 }
 
+// Stage the v2 runtime module for typechecking, but do not import it into the live game
+// until its dedicated human GLB passes the asset gate and visual review.
+const viewmodelRuntimeDir = path.join(root, 'src/cincon/viewmodel');
+await fs.mkdir(viewmodelRuntimeDir, { recursive: true });
+const viewmodelRuntime = await fs.readFile(path.join('addon/viewmodel', 'rig.ts'), 'utf8');
+await fs.writeFile(path.join(viewmodelRuntimeDir, 'rig.ts'), viewmodelRuntime, 'utf8');
+
+// The generated asset is versioned locally in our repo; never hotlink a model CDN at runtime.
+const viewmodelAssetSource = path.join('addon/viewmodel/assets', 'model.glb');
+const viewmodelAssetTarget = path.join(root, 'public/cincon-viewmodel/model.glb');
+try {
+  await fs.access(viewmodelAssetSource);
+  await fs.mkdir(path.dirname(viewmodelAssetTarget), { recursive: true });
+  await fs.copyFile(viewmodelAssetSource, viewmodelAssetTarget);
+  console.log('Staged photorealistic Cincon viewmodel v2.');
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+  console.log('Photorealistic viewmodel v2 is not bundled yet; legacy arms remain active.');
+}
+
+  const contents = await fs.readFile(path.join('addon', asset), 'utf8');
+  await fs.writeFile(path.join(root, 'src/cincon', asset), contents, 'utf8');
+}
+
 // Three.js is used only by the transparent first-person arms overlay.
 // Regenerate the upstream lockfile so both GitHub Actions and Vercel can use npm ci.
 const packageJson = JSON.parse(await read('package.json'));
