@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 const root = path.resolve(process.env.CINCON_UPSTREAM_DIR || 'upstream');
@@ -47,17 +48,34 @@ await fs.writeFile(path.join(viewmodelRuntimeDir, 'rig.ts'), viewmodelRuntime, '
 const proceduralRuntime = await fs.readFile(path.join('addon/viewmodel', 'procedural.ts'), 'utf8');
 await fs.writeFile(path.join(viewmodelRuntimeDir, 'procedural.ts'), proceduralRuntime, 'utf8');
 
-// The generated asset is versioned locally in our repo; never hotlink a model CDN at runtime.
+// Bundle the pinned, MIT-licensed human GLB at build time. The game itself loads
+// the file from this site's own origin, not from a third-party CDN.
 const viewmodelAssetSource = path.join('addon/viewmodel/assets', 'model.glb');
 const viewmodelAssetTarget = path.join(root, 'public/cincon-viewmodel/model.glb');
+await fs.mkdir(path.dirname(viewmodelAssetTarget), { recursive: true });
 try {
   await fs.access(viewmodelAssetSource);
-  await fs.mkdir(path.dirname(viewmodelAssetTarget), { recursive: true });
   await fs.copyFile(viewmodelAssetSource, viewmodelAssetTarget);
-  console.log('Staged photorealistic Cincon viewmodel v2.');
+  console.log('Staged local Cincon first-person viewmodel v2.');
 } catch (error) {
   if (error?.code !== 'ENOENT') throw error;
-  console.log('Photorealistic viewmodel v2 is not bundled yet; code-generated anatomical arms are used.');
+  const manifestPath = path.join('addon/viewmodel/assets', 'model-source.json');
+  const source = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+  const viewmodelUrl = 'https://raw.githubusercontent.com/' + source.repository + '/' + source.commit + '/' + source.path;
+  const response = await fetch(viewmodelUrl, { redirect: 'follow' });
+  if (!response.ok) throw new Error('Could not download the pinned Cincon viewmodel: HTTP ' + response.status);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length !== source.bytes) throw new Error('Viewmodel byte-size mismatch: expected ' + source.bytes + ', got ' + bytes.length);
+  const gitBlob = createHash('sha1')
+    .update(Buffer.concat([Buffer.from('blob ' + bytes.length + '\0'), bytes]))
+    .digest('hex');
+  if (gitBlob !== source.git_blob_sha) throw new Error('Pinned viewmodel Git blob SHA mismatch: ' + gitBlob);
+  if (bytes.length > 15 * 1024 * 1024) throw new Error('Viewmodel exceeds the 15 MiB browser asset budget.');
+  if (bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2 || bytes.readUInt32LE(8) !== bytes.length) {
+    throw new Error('Pinned viewmodel is not a valid GLB 2.0 file.');
+  }
+  await fs.writeFile(viewmodelAssetTarget, bytes);
+  console.log('Staged pinned Rocketbox-based viewmodel v2 (' + bytes.length + ' bytes).');
 }
 
 // Three.js is used only by the transparent first-person arms overlay.

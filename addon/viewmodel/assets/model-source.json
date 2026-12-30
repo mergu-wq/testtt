@@ -1,0 +1,12 @@
+{
+  "source_project": "Avatar Studio",
+  "repository": "memoriesrohit/avatar-studio",
+  "commit": "2fd9ec82fbe1613d40ae38aadcca3f410725f740",
+  "path": "models/carlos_casual.glb",
+  "git_blob_sha": "5bc9eaed86a50c256b55beb8d16216635710dddc",
+  "bytes": 14054220,
+  "license": "MIT",
+  "underlying_asset": "Microsoft Rocketbox Avatar Library",
+  "source_url": "https://github.com/memoriesrohit/avatar-studio",
+  "underlying_source_url": "https://github.com/microsoft/Microsoft-Rocketbox"
+}

@@ -241,6 +241,43 @@ function configurePbr(root: THREE.Object3D): { meshCount: number; triangleCount:
   return { meshCount, triangleCount };
 }
 
+
+/**
+ * Use the supplied short-sleeve tee variant as the player's first-person clothing.
+ * The GLB contains optional outfit variants; only this tee and its skin mesh
+ * should be visible in the cropped first-person scene.
+ */
+function applyFirstPersonTeeOutfit(root: THREE.Object3D): void {
+  const visibility = new Map<string, boolean>([
+    ['Outfit_original', false],
+    ['Skin_original', false],
+    ['Outfit_formal', false],
+    ['Skin_formal', false],
+    ['Skin_shirt', false],
+    ['Top_shirt', false],
+    ['Top_tee', true],
+    ['Skin_tee', true],
+    ['Trousers', false],
+    ['Shoes', false]
+  ]);
+
+  root.traverse((object) => {
+    const visible = visibility.get(object.name);
+    if (visible !== undefined) object.visible = visible;
+    if (object.name !== 'Top_tee' || !(object as THREE.Mesh).isMesh) return;
+
+    const mesh = object as THREE.Mesh;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const raw of materials) {
+      const material = raw as THREE.MeshStandardMaterial;
+      material.color.set('#29272b');
+      material.roughness = Math.max(material.roughness || 0.82, 0.82);
+      material.metalness = 0;
+      material.needsUpdate = true;
+    }
+  });
+}
+
 export async function loadCinconViewModelV2(
   options: LoadCinconViewModelOptions = {}
 ): Promise<CinconViewModelV2> {
@@ -283,6 +320,7 @@ export async function loadCinconViewModelV2(
     throw new Error('Viewmodel is missing a PBR roughness or packed metallic-roughness map.');
   }
 
+  applyFirstPersonTeeOutfit(root);
   const crop = cropCinconViewModelToUpperBody(root);
   const rig = resolveRig(root);
   const quality = configurePbr(root);

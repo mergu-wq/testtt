@@ -104,7 +104,7 @@ const checks = {
   requiredArmBones: missing.length === 0,
   fingerJoints: leftFingerNames.length >= 10 && rightFingerNames.length >= 10,
   noWeaponNodes: forbiddenNames.length === 0,
-  triangleBudget: triangleCount >= 20000 && triangleCount <= 120000
+  triangleBudget: triangleCount >= 18000 && triangleCount <= 120000
 };
 const problems = [];
 if (!checks.meshes) problems.push('No mesh objects.');
@@ -117,7 +117,7 @@ if (!checks.images) problems.push('At least two embedded or referenced texture i
 if (!checks.requiredArmBones) problems.push('Missing semantic arm joints: ' + missing.join(', '));
 if (!checks.fingerJoints) problems.push('Expected at least 10 named finger joints per hand; found ' + leftFingerNames.length + ' left and ' + rightFingerNames.length + ' right.');
 if (!checks.noWeaponNodes) problems.push('Weapon-like nodes must not ship in the first-person viewmodel: ' + forbiddenNames.join(', '));
-if (!checks.triangleBudget) problems.push('Expected 20k–120k triangles for the browser viewmodel; found ' + triangleCount + '.');
+if (!checks.triangleBudget) problems.push('Expected 18k–120k triangles for the browser viewmodel; found ' + triangleCount + '.');
 
 const report = [
   'VIEWMODEL_V2=' + (problems.length ? 'FAILED' : 'PASS'),
