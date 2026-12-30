@@ -375,7 +375,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
           Math.abs(relative.dot(up)) / tanV - depth
         );
       }
-      const cameraDistance = Math.max(1.9, requiredDistance * 1.18 + 0.12);
+      const cameraDistance = Math.max(isV2 ? 1.05 : 1.9, requiredDistance * 1.18 + 0.12);
       const lookTarget = armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
       camera.position.copy(lookTarget).addScaledVector(forward, -cameraDistance);
       camera.lookAt(lookTarget);
