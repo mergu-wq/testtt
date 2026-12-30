@@ -33,6 +33,19 @@ try {
   page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const pageErrors = [];
   const diagnostics = [];
+  const captureCdpScreenshot = async (filePath) => {
+    const session = await page.context().newCDPSession(page);
+    try {
+      const result = await session.send('Page.captureScreenshot', {
+        format: 'png',
+        fromSurface: true,
+        captureBeyondViewport: false
+      });
+      await fs.writeFile(filePath, Buffer.from(result.data, 'base64'));
+    } finally {
+      await session.detach();
+    }
+  };
   const workerContexts = [];
   page.on('pageerror', (error) => pageErrors.push(String(error)));
   page.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warning') diagnostics.push('page ' + message.type() + ': ' + message.text()); });
@@ -165,16 +178,23 @@ try {
     point[2] >= 0 && point[2] <= 1;
   const correctSides = validGuardPoint(guardState.leftShoulder) && validGuardPoint(guardState.rightShoulder) &&
     validGuardPoint(guardState.leftElbow) && validGuardPoint(guardState.rightElbow) &&
-    guardState.leftShoulder[0] < -0.05 && guardState.leftElbow[0] < -0.05 && guardState.left[0] < -0.12 &&
-    guardState.rightShoulder[0] > 0.05 && guardState.rightElbow[0] > 0.05 && guardState.right[0] > 0.12;
+    guardState.leftShoulder[0] < -0.05 && guardState.left[0] < -0.12 &&
+    guardState.rightShoulder[0] > 0.05 && guardState.right[0] > 0.12;
+  // A boxing guard tucks elbows toward the ribs. They must remain distinct,
+  // inside their own shoulder line and on their own side of the centreline.
+  const tuckedElbows = guardState.leftShoulder[0] < guardState.leftElbow[0] &&
+    guardState.leftElbow[0] < -0.01 &&
+    guardState.rightShoulder[0] > guardState.rightElbow[0] &&
+    guardState.rightElbow[0] > 0.01 &&
+    guardState.leftElbow[0] < guardState.rightElbow[0] - 0.04;
   const naturalElbows = [guardState.leftElbowAngle, guardState.rightElbowAngle]
     .every((angle) => Number.isFinite(angle) && angle >= 25 && angle <= 155);
   const alignedFists = [guardState.leftFistAlignmentDeg, guardState.rightFistAlignmentDeg]
     .every((angle) => Number.isFinite(angle) && angle <= 12);
   if (guardState.mode !== 'boxer' || !validGuardPoint(guardState.left) || !validGuardPoint(guardState.right) ||
-      !correctSides || !naturalElbows || !alignedFists ||
+      !correctSides || !tuckedElbows || !naturalElbows || !alignedFists ||
       guardState.fistCurl < 0.9 || guardState.reachFallback) {
-    throw new Error('First-person boxing guard must keep each shoulder/elbow/fist on its own side, bend both elbows and align the fists with the forearms: ' + JSON.stringify(guardState));
+    throw new Error('First-person boxing guard must keep fists on their own sides, elbows tucked but separated, bend both elbows and align fists with forearms: ' + JSON.stringify(guardState));
   }
 
   const animationCases = [
@@ -336,12 +356,7 @@ try {
   // Capture after the face pipeline's bounded ready wait, not during the silhouette phase.
   try {
     await page.evaluate(() => document.fonts?.ready);
-    await page.screenshot({
-      path: path.join(upstream, 'cincon-viewmodel-first-person.png'),
-      fullPage: false,
-      timeout: 25000,
-      animations: 'disabled'
-    });
+    await captureCdpScreenshot(path.join(upstream, 'cincon-viewmodel-first-person.png'));
     firstPersonScreenshot = 'CAPTURED_AFTER_FACE_WAIT:' + faceState.phase;
   } catch (error) {
     diagnostics.push('FIRST_PERSON_SCREENSHOT=SKIPPED:' + faceState.phase + ':' + String(error));
@@ -516,7 +531,7 @@ try {
   const renderedFrameCount = await page.evaluate(() => window.__cinconArms?.renderFrames ?? 0);
   if (pageErrors.length) throw new Error('Browser page errors: ' + JSON.stringify(pageErrors));
   try {
-    await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: false, timeout: 20000 });
+    await captureCdpScreenshot(path.join(upstream, 'cincon-browser-smoke.png'));
     diagnostics.push('SCREENSHOT=CAPTURED');
   } catch (error) {
     diagnostics.push('SCREENSHOT=SKIPPED:' + String(error));
