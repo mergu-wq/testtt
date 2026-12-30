@@ -732,7 +732,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       // Boxing elbows flare naturally away from the torso. Use the camera's horizontal
       // axis as a stable pole vector, with a slight downward bias, rather than preserving
       // the old weapon-grip elbow plane.
-      const pole = cameraUp.clone().negate().addScaledVector(cameraRight, sideSign * 0.34);
+      // The elbow must tuck toward the torso: left elbow moves right, right elbow moves left.
+      const pole = cameraUp.clone().negate().addScaledVector(cameraRight, -sideSign * 0.34);
       pole.addScaledVector(direction, -pole.dot(direction));
       if (pole.lengthSq() < 1e-6) {
         pole.copy(elbow).sub(shoulder);

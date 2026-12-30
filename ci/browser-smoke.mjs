@@ -589,7 +589,7 @@ try {
         visibility: document.visibilityState
       }));
     } catch (snapshotError) { failureSnapshot = { error: String(snapshotError) }; }
-    try { await page.screenshot({ path: path.join(upstream, 'cincon-browser-smoke.png'), fullPage: false, timeout: 15000 }); }
+    try { await captureCdpScreenshot(path.join(upstream, 'cincon-browser-smoke.png')); }
     catch (screenshotError) { failureSnapshot = { ...failureSnapshot, screenshotError: String(screenshotError) }; }
   }
   report = 'BROWSER_TEST=FAILED\n' + JSON.stringify({ failureSnapshot }) + '\n' + String(error && error.stack ? error.stack : error) + '\n';
