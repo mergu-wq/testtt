@@ -46,6 +46,7 @@ const STYLE = [
   '#cg-panel button .cg-icon{display:block;font-size:21px}',
   '#cg-status{margin:9px 2px 1px;text-align:center;font-size:10px;color:#d2c3a8;min-height:28px;overflow-wrap:anywhere;max-height:68px;overflow:auto}',
   '#cg-status.ready{color:#efd37d}#cg-status.error{color:#ff9a9a}',
+  '#cg-panel #cg-status .cg-retry{display:block;min-height:25px;margin:6px auto 0;padding:3px 10px;border-color:#d18f79;background:#48242a;font-size:10px}',
   '#cg-hitfx{position:absolute;left:50%;top:42%;width:82px;height:82px;border:2px solid rgba(238,195,99,.88);border-radius:50%;box-shadow:0 0 26px rgba(238,195,99,.30);opacity:0;transform:translate(-50%,-50%) scale(.32);pointer-events:none}',
   '#cg-hitfx.play{animation:cg-impact .34s ease-out}',
   '@keyframes cg-impact{0%{opacity:0;transform:translate(-50%,-50%) scale(.32)}24%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}',
@@ -106,10 +107,31 @@ function mount(api: NobodyApi): void {
     } catch (error) {
       handsFailed = true;
       const detail = error instanceof Error ? error.message : String(error);
-      status.textContent = '3D ELLER YÜKLENEMEDİ · VURUŞLAR DURDURULDU';
-      status.title = detail;
+      const stage = window.__cinconArms?.stage ?? 'unknown-stage';
+      status.replaceChildren();
+      const message = document.createElement('span');
+      message.textContent = '3D ELLER YÜKLENEMEDİ · ' + stage;
+      const reason = document.createElement('small');
+      reason.textContent = detail.slice(0, 180);
+      reason.style.cssText = 'display:block;margin-top:4px;font-size:9px;line-height:1.35;color:#ffd0c8;overflow-wrap:anywhere';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'cg-retry';
+      retry.textContent = 'Yeniden dene';
+      retry.addEventListener('click', () => {
+        if (handsLoading) return;
+        handsFailed = false;
+        status.textContent = '3D ELLER TEKRAR YÜKLENİYOR…';
+        status.className = 'ready';
+        status.title = '';
+        syncButtons();
+        void loadHands();
+      });
+      status.append(message, reason, retry);
+      status.title = stage + ': ' + detail;
       status.className = 'error';
-      console.error('[CINCON_ARMS_LOAD]', error);
+      document.documentElement.dataset.cinconArmsLoadError = stage + ': ' + detail;
+      console.error('[CINCON_ARMS_LOAD]', stage, error);
       syncButtons();
     } finally {
       handsLoading = false;
