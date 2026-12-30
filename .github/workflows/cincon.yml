@@ -93,12 +93,18 @@ jobs:
         run: node ci/build-native-viewmodel.mjs upstream
       - name: Validate native geometry export
         run: node ci/validate-native-viewmodel.mjs upstream/out/CinconViewModel.nobody
-      - name: Upload native source geometry
+      - name: Convert native anatomy to skinned GLB
+        run: node ci/native-to-glb.mjs upstream/out/CinconViewModel.nobody upstream/public/cincon-viewmodel/model.glb
+      - name: Validate GLB structure and finger skinning
+        run: node ci/validate-native-glb.mjs upstream/public/cincon-viewmodel/model.glb
+      - name: Upload native source geometry and skinned GLB
         uses: actions/upload-artifact@v7
         with:
-          name: cincon-native-viewmodel-source-geometry
+          name: cincon-native-viewmodel-glb
           path: |
             upstream/out/CinconViewModel.nobody
+            upstream/public/cincon-viewmodel/model.glb
             native-viewmodel-export-validation.txt
+            native-viewmodel-glb-validation.txt
           if-no-files-found: error
           retention-days: 14
