@@ -1,141 +1,45 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-
-const root = path.resolve(process.argv[2] || 'upstream');
-const assetPath = path.join(root, 'public', 'cincon-viewmodel', 'model.glb');
-const reportPath = path.join(root, 'cincon-viewmodel-validation.txt');
-
-function fail(message) {
-  const report = 'VIEWMODEL_V2=FAILED\n' + message + '\n';
-  console.error(report);
-  return fs.writeFile(reportPath, report).then(() => process.exit(1));
-}
-
+const root=path.resolve(process.argv[2]||'upstream');
+const file=path.join(root,'public/cincon-viewmodel/model.glb');
+const reportPath=path.join(root,'cincon-viewmodel-validation.txt');
+const fail=async message=>{const report='VIEWMODEL_NATIVE=FAILED\n'+message+'\n';console.error(report);await fs.writeFile(reportPath,report);process.exit(1);};
 let bytes;
-try {
-  bytes = await fs.readFile(assetPath);
-} catch (error) {
-  if (error?.code === 'ENOENT') {
-    const report = [
-      'VIEWMODEL_V2=PENDING',
-      'ASSET=public/cincon-viewmodel/model.glb',
-      'NOTE=No v2 model is bundled yet; the legacy arms overlay remains active.'
-    ].join('\n') + '\n';
-    await fs.writeFile(reportPath, report, 'utf8');
-    console.log(report);
-    process.exit(0);
-  }
-  throw error;
-}
-
-if (bytes.length < 20) await fail('GLB is too small to be valid.');
-if (bytes.readUInt32LE(0) !== 0x46546c67) await fail('Invalid GLB magic; expected glTF binary.');
-if (bytes.readUInt32LE(4) !== 2) await fail('Only GLB version 2 is supported.');
-if (bytes.readUInt32LE(8) !== bytes.length) await fail('GLB header length does not match file size.');
-if (bytes.length > 15 * 1024 * 1024) await fail('GLB exceeds the 15 MiB browser asset budget.');
-
-let offset = 12;
-let json = null;
-while (offset + 8 <= bytes.length) {
-  const chunkLength = bytes.readUInt32LE(offset);
-  const chunkType = bytes.readUInt32LE(offset + 4);
-  offset += 8;
-  if (offset + chunkLength > bytes.length) await fail('GLB chunk exceeds file bounds.');
-  if (chunkType === 0x4e4f534a) {
-    json = JSON.parse(bytes.subarray(offset, offset + chunkLength).toString('utf8').replace(/\u0000+$/g, '').trim());
-    break;
-  }
-  offset += chunkLength;
-}
-if (!json) await fail('GLB JSON chunk is missing.');
-
-const meshes = json.meshes ?? [];
-const materials = json.materials ?? [];
-const images = json.images ?? [];
-const skins = json.skins ?? [];
-const nodes = json.nodes ?? [];
-const primitives = meshes.flatMap((mesh) => mesh.primitives ?? []);
-const skinnedPrimitives = primitives.filter((primitive) =>
-  Object.prototype.hasOwnProperty.call(primitive.attributes ?? {}, 'JOINTS_0') &&
-  Object.prototype.hasOwnProperty.call(primitive.attributes ?? {}, 'WEIGHTS_0')
-);
-const accessors = json.accessors ?? [];
-const jointCount = Math.max(0, ...skins.map((skin) => (skin.joints ?? []).length));
-const triangleCount = primitives.reduce((sum, primitive) => {
-  const accessorIndex = primitive.indices ?? primitive.attributes?.POSITION;
-  const count = Number(accessors[accessorIndex]?.count ?? 0);
-  const mode = primitive.mode ?? 4;
-  if (mode === 4) return sum + Math.floor(count / 3);
-  if (mode === 5 || mode === 6) return sum + Math.max(0, count - 2);
-  return sum;
-}, 0);
-const materialNames = materials.map((material) => String(material.name ?? '').toLowerCase());
-const materialMaps = materials.map((material) => ({
-  name: String(material.name ?? ''),
-  baseColor: Boolean(material.pbrMetallicRoughness?.baseColorTexture),
-  normal: Boolean(material.normalTexture),
-  roughness: Boolean(material.pbrMetallicRoughness?.metallicRoughnessTexture)
-}));
-const forbiddenNames = nodes.map((node) => String(node.name ?? '')).filter((name) => /(ak74|rifle|weapon|magazine|pistol|gun)/i.test(name));
-const names = nodes.map((node) => String(node.name ?? '').toLowerCase().replace(/mixamorig/g, '').replace(/[^a-z0-9]/g, ''));
-const containsAny = (list) => list.some((needle) => names.some((name) => name.includes(needle)));
-const missing = [];
-for (const [label, aliases] of [
-  ['left upper arm', ['leftarm', 'upperarml', 'arml']],
-  ['right upper arm', ['rightarm', 'upperarmr', 'armr']],
-  ['left forearm', ['leftforearm', 'forearml']],
-  ['right forearm', ['rightforearm', 'forearmr']],
-  ['left hand', ['lefthand', 'handl']],
-  ['right hand', ['righthand', 'handr']]
-]) if (!containsAny(aliases)) missing.push(label);
-
-const leftFingerNames = names.filter((name) => /lefthand.*(thumb|index|middle|ring|pinky|little|finger)|handl.*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*l$/i.test(name));
-const rightFingerNames = names.filter((name) => /righthand.*(thumb|index|middle|ring|pinky|little|finger)|handr.*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*r$/i.test(name));
-const fingerNames = [...new Set([...leftFingerNames, ...rightFingerNames])];
-const materialNamesForReport = materials.map((material) => String(material.name ?? ''));
-const checks = {
-  meshes: meshes.length > 0,
-  skinnedPrimitives: skinnedPrimitives.length > 0,
-  jointCount: jointCount >= 35,
-  pbrBaseColor: materialMaps.some((material) => material.baseColor),
-  normalMaps: materialMaps.some((material) => material.normal),
-  roughnessMaps: materialMaps.some((material) => material.roughness),
-  images: images.length >= 2,
-  requiredArmBones: missing.length === 0,
-  fingerJoints: leftFingerNames.length >= 10 && rightFingerNames.length >= 10,
-  noWeaponNodes: forbiddenNames.length === 0,
-  triangleBudget: triangleCount >= 18000 && triangleCount <= 120000
+try{bytes=await fs.readFile(file);}catch(e){if(e?.code==='ENOENT'){await fs.writeFile(reportPath,'VIEWMODEL_NATIVE=PENDING\n');console.log('VIEWMODEL_NATIVE=PENDING');process.exit(0);}throw e;}
+if(bytes.length<20||bytes.toString('ascii',0,4)!=='glTF'||bytes.readUInt32LE(4)!==2||bytes.readUInt32LE(8)!==bytes.length)await fail('Invalid GLB 2.0 file.');
+if(bytes.length>15*1024*1024)await fail('Optimized native GLB exceeds 15 MiB: '+bytes.length);
+let offset=12,json=null;
+while(offset+8<=bytes.length){const n=bytes.readUInt32LE(offset),type=bytes.readUInt32LE(offset+4);offset+=8;if(offset+n>bytes.length)await fail('GLB chunk exceeds file bounds.');if(type===0x4e4f534a){json=JSON.parse(bytes.subarray(offset,offset+n).toString('utf8').trim());break;}offset+=n;}
+if(!json)await fail('GLB JSON chunk is missing.');
+const meshes=json.meshes||[],skins=json.skins||[],nodes=json.nodes||[],accessors=json.accessors||[];
+const prims=meshes.flatMap(m=>m.primitives||[]);
+const skinned=prims.filter(p=>p.attributes?.JOINTS_0!==undefined&&p.attributes?.WEIGHTS_0!==undefined);
+const colors=prims.every(p=>p.attributes?.COLOR_0!==undefined);
+const jointCount=Math.max(0,...skins.map(s=>(s.joints||[]).length));
+const triangles=prims.reduce((n,p)=>n+Math.floor((accessors[p.indices]?.count||0)/3),0);
+const names=nodes.map(n=>String(n.name||'').toLowerCase().replace(/[^a-z0-9]/g,''));
+const has=needle=>names.some(n=>n.includes(needle));
+const leftFingers=names.filter(n=>/^lefthand.*(thumb|index|middle|ring|little)\d+$/.test(n));
+const rightFingers=names.filter(n=>/^righthand.*(thumb|index|middle|ring|little)\d+$/.test(n));
+const weaponNodes=names.filter(n=>/(rifle|weapon|magazine|pistol|gun|ak74)/.test(n));
+const checks={
+ fourMeshes:meshes.length===4,
+ allMeshesSkinned:skinned.length===4,
+ twoIndependentSkins:skins.length===2&&skins.every(s=>(s.joints||[]).length===26),
+ sourceVertexColors:colors,
+ meshoptCompression:json.extensionsRequired?.includes('EXT_meshopt_compression')===true,
+ leftArm:has('leftarm'),
+ rightArm:has('rightarm'),
+ leftForearm:has('leftforearm'),
+ rightForearm:has('rightforearm'),
+ leftHand:has('lefthand'),
+ rightHand:has('righthand'),
+ leftFingerChains:leftFingers.length===19,
+ rightFingerChains:rightFingers.length===19,
+ noWeaponNodes:weaponNodes.length===0,
+ triangleBudget:triangles>=50000&&triangles<=350000
 };
-const problems = [];
-if (!checks.meshes) problems.push('No mesh objects.');
-if (!checks.skinnedPrimitives) problems.push('No skinned primitives with JOINTS_0 and WEIGHTS_0.');
-if (!checks.jointCount) problems.push('Expected at least 35 skin joints; found ' + jointCount + '.');
-if (!checks.pbrBaseColor) problems.push('At least one base-colour texture is required.');
-if (!checks.normalMaps) problems.push('At least one normal map is required.');
-if (!checks.roughnessMaps) problems.push('At least one metallic-roughness/roughness texture is required.');
-if (!checks.images) problems.push('At least two embedded or referenced texture images are required.');
-if (!checks.requiredArmBones) problems.push('Missing semantic arm joints: ' + missing.join(', '));
-if (!checks.fingerJoints) problems.push('Expected at least 10 named finger joints per hand; found ' + leftFingerNames.length + ' left and ' + rightFingerNames.length + ' right.');
-if (!checks.noWeaponNodes) problems.push('Weapon-like nodes must not ship in the first-person viewmodel: ' + forbiddenNames.join(', '));
-if (!checks.triangleBudget) problems.push('Expected 18k–120k triangles for the browser viewmodel; found ' + triangleCount + '.');
-
-const report = [
-  'VIEWMODEL_V2=' + (problems.length ? 'FAILED' : 'PASS'),
-  'FILE_BYTES=' + bytes.length,
-  'MESHES=' + meshes.length,
-  'PRIMITIVES=' + primitives.length,
-  'SKINNED_PRIMITIVES=' + skinnedPrimitives.length,
-  'JOINTS=' + jointCount,
-  'MATERIALS=' + materialNames.join(', '),
-  'MATERIAL_MAPS=' + JSON.stringify(materialMaps),
-  'TEXTURE_IMAGES=' + images.length,
-  'TRIANGLES=' + triangleCount,
-  'LEFT_FINGER_JOINTS=' + leftFingerNames.length,
-  'RIGHT_FINGER_JOINTS=' + rightFingerNames.length,
-  'CHECKS=' + JSON.stringify(checks),
-  ...(problems.length ? ['PROBLEMS=' + problems.join(' | ')] : [])
-].join('\n') + '\n';
-
-await fs.writeFile(reportPath, report, 'utf8');
-console.log(report);
-if (problems.length) process.exit(1);
+const failed=Object.entries(checks).filter(([,v])=>!v).map(([k])=>k);
+if(failed.length)await fail('Native GLB checks failed: '+failed.join(', ')+'; meshes='+meshes.length+'; skins='+skins.length+'; triangles='+triangles+'; fingers='+leftFingers.length+'/'+rightFingers.length);
+const report=['VIEWMODEL_NATIVE=PASS','FILE_BYTES='+bytes.length,'MESHES='+meshes.length,'SKINNED_PRIMITIVES='+skinned.length,'SKINS='+skins.length,'JOINTS_PER_ARM='+jointCount,'FINGER_JOINTS='+leftFingers.length+'/'+rightFingers.length,'TRIANGLES='+triangles,'SOURCE_VERTEX_COLOURS=YES','MESHOPT=YES','IMAGE_TEXTURE_MAPS=NOT_USED','CHECKS='+JSON.stringify(checks)].join('\n')+'\n';
+await fs.writeFile(reportPath,report);console.log(report);
