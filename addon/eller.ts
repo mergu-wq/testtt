@@ -885,11 +885,11 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const config = clipFor(move, side);
       const clip = decodeClip(config.name);
       if (running?.impactTimer) window.clearTimeout(running.impactTimer);
-      const active: RunningMove = { ...config, time: 0, side, impactTime: clip.impactTime, impactTriggered: false, startedAt: performance.now(), onImpact };
+      const active: RunningMove = { ...config, time: 0, side, impactTime: clip.impactTime, impactTriggered: false, startedAt: 0, onImpact };
       running = active;
-      // The authored CMU contact timestamp is wall-clock scheduled as a safety net;
-      // face impact must not depend on a browser RAF callback surviving a GPU stall.
-      active.impactTimer = window.setTimeout(() => triggerImpact(active, 'timer'), Math.max(0, clip.impactTime / config.speed) * 1000);
+      // The contact timer is armed by the first rendered frame below. Starting it
+      // here would let a delayed first frame trigger a face hit before the punch
+      // has visibly begun.
       activeClip = config.name;
       motionFrames = 0;
       maxPoseDelta = 0;
@@ -943,10 +943,19 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       lastFrame = now;
       mixer.update(dt);
       if (running) {
-        // Use an absolute monotonic clock for the mocap timeline. A slow render frame
-        // must not make the punch drift behind its scheduled contact time.
-        running.time = Math.max(0, (now - running.startedAt) / 1000) * running.speed;
+        // Start the clip clock on its first actual rendered frame, not on the button
+        // event. GLTF/renderer startup or a temporarily stalled browser must not consume
+        // the punch before the player can see it. The wall-clock safety timer shares
+        // this same epoch, so the impact callback and visible motion stay synchronized.
         const active = running;
+        if (active.startedAt <= 0) {
+          active.startedAt = now;
+          active.impactTimer = window.setTimeout(
+            () => triggerImpact(active, 'timer'),
+            Math.max(0, active.impactTime / active.speed) * 1000
+          );
+        }
+        running.time = Math.max(0, (now - active.startedAt) / 1000) * active.speed;
         const clip = decodeClip(active.name);
         if (!active.impactTriggered && active.time >= active.impactTime) triggerImpact(active, 'frame');
         if (active.time > clip.duration) {
