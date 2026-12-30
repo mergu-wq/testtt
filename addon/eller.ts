@@ -143,7 +143,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
   window.__cinconArms = { state: 'loading', lastMove: '', model: 'FPS-Arms-3D / arms mesh only' };
 
   let renderer: THREE.WebGLRenderer | undefined;
+  let loadStage = 'create-webgl-renderer';
   try {
+    loadStage = 'configure-webgl-renderer';
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -162,10 +164,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     fill.position.set(2.4, 0.8, -2.0);
     scene.add(fill);
 
+    loadStage = 'fetch-arm-model';
     // Keep only the independent arms mesh from the source glTF. The AK and magazine,
     // their textures, and their mesh primitives are removed before GLTFLoader parses it.
     const response = await fetch(ASSET_ROOT + 'scene.gltf', { mode: 'cors', credentials: 'omit', cache: 'force-cache' });
     if (!response.ok) throw new Error('FPS arm model download failed: HTTP ' + response.status);
+    loadStage = 'decode-arm-model-json';
     const doc = await response.json() as Record<string, any>;
     if (!doc.meshes?.[0] || !doc.images?.[0]) throw new Error('FPS arm glTF does not contain the arms mesh and skin texture.');
     doc.meshes = [doc.meshes[0]];
@@ -186,6 +190,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     // so do not import or play the weapon-specific idle animation.
     doc.animations = [];
 
+    loadStage = 'parse-gltf-and-decode-skin-textures';
     const loader = new GLTFLoader();
     const gltf = await loader.parseAsync(JSON.stringify(doc), ASSET_ROOT);
     const model = gltf.scene;
@@ -300,6 +305,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     mixer.update(0);
     model.updateMatrixWorld(true);
 
+    loadStage = 'resolve-arm-and-finger-bones';
     const bones: ArmBones = {
       armL: getBone(model, 'Arm_L_02'),
       armR: getBone(model, 'Arm_R_08'),
@@ -445,6 +451,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       }
     };
 
+    loadStage = 'build-boxer-guard-and-ik';
     type BoxerGuardArm = {
       upper: THREE.Bone;
       fore: THREE.Bone;
@@ -844,6 +851,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       restartRenderLoop?.();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    loadStage = 'start-first-person-render-loop';
     const resize = (): void => {
       renderer!.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer!.setSize(window.innerWidth, window.innerHeight, false);
@@ -907,7 +915,16 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     renderer?.dispose();
     canvas.remove();
     const message = error instanceof Error ? error.message : String(error);
-    window.__cinconArms = { state: 'failed', lastMove: '', model: 'FPS-Arms-3D', error: message };
+    const detail = error instanceof Error ? (error.stack || error.message) : String(error);
+    window.__cinconArms = {
+      state: 'failed',
+      lastMove: '',
+      model: 'FPS-Arms-3D',
+      stage: loadStage,
+      error: message,
+      errorDetail: detail
+    };
+    console.error('[CINCON_ARMS_LOAD_STAGE]', loadStage, error);
     throw error;
   }
 }
