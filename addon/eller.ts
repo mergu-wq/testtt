@@ -208,7 +208,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     }
 
     // Keep the procedural prototype available only for explicit internal comparison.
-    if (!isV2 && new URLSearchParams(window.location.search).get('arms') === 'procedural') {
+    if (!isV2 && new URLSearchParams(window.location.search).get('arms') !== 'fps') {
       loadStage = 'build-experimental-procedural-arms';
       proceduralModel = createProceduralBoxingArms();
       model = proceduralModel.root;
@@ -312,7 +312,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         allBounds.expandByObject(mesh);
         for (const item of (Array.isArray(mesh.material) ? mesh.material : [mesh.material])) {
           const mat = item as THREE.MeshPhysicalMaterial;
-          if ((mat.name === 'cincon-natural-skin' || mat.name === 'cincon-charcoal-cotton') && !pbrMaterials.has(mat.name)) {
+          if ((mat.name === 'cincon-natural-skin' || mat.name === 'cincon-jersey-cotton') && !pbrMaterials.has(mat.name)) {
             pbrMaterials.add(mat.name);
             materialMaps.push({
               baseColor: Boolean(mat.map),
@@ -358,7 +358,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const up = right.clone().cross(forward).normalize();
       const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
       const tanH = tanV * camera.aspect;
-      const lookTarget = modelMode === 'v2'
+      const isAnatomicalViewmodel = modelMode === 'v2' || modelMode === 'procedural';
+      const lookTarget = isAnatomicalViewmodel
         // Raise the view target above the player's shoulders: hands and forearms
         // enter from the lower foreground and leave the opponent's face unobstructed.
         ? armsCenter.clone().addScaledVector(up, Math.max(0.28, Math.min(0.36, armsSize.y * 0.65)))
@@ -373,7 +374,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
           Math.abs(relative.dot(up)) / tanV - depth
         );
       }
-      const cameraDistance = Math.max(modelMode === 'v2' ? 0.72 : 1.9, requiredDistance * (modelMode === 'v2' ? 1.10 : 1.18) + (modelMode === 'v2' ? 0.06 : 0.12));
+      const cameraDistance = Math.max(isAnatomicalViewmodel ? 0.78 : 1.9, requiredDistance * (isAnatomicalViewmodel ? 1.10 : 1.18) + (isAnatomicalViewmodel ? 0.06 : 0.12));
       camera.position.copy(lookTarget).addScaledVector(forward, -cameraDistance);
       camera.lookAt(lookTarget);
       camera.updateProjectionMatrix();
@@ -415,13 +416,13 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       model.position.addScaledVector(cameraRight, viewDistance * horizontalHalfFov * 0.13);
       model.updateMatrixWorld(true);
     }
-    if (modelMode === 'v2') {
+    if (modelMode === 'v2' || modelMode === 'procedural') {
       // Lower the first-person overlay so the shoulder seam enters from the bottom,
       // instead of presenting two exposed cut ends beside the opponent's cheeks.
       const viewUp = new THREE.Vector3(0, 1, 0)
         .applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))
         .normalize();
-      model.position.addScaledVector(viewUp, -0.08);
+      model.position.addScaledVector(viewUp, modelMode === 'procedural' ? -0.11 : -0.08);
       model.updateMatrixWorld(true);
     }
 
@@ -440,25 +441,25 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const rightControl = new THREE.Bone();
       rightControl.name = 'CinconHandControlRight';
       model.add(leftControl, rightControl);
-      // Rocketbox's exported "Left" and "Right" labels are mirrored in its
-      // first-person rest pose: the LeftArm chain is physically on screen-right
-      // and the RightArm chain is on screen-left. Map by measured placement,
-      // not by the source labels, or the arms cross in front of the opponent.
+      // The Rocketbox experimental avatar labels are mirrored; the procedural
+      // anatomy uses ordinary anatomical Left/Right chains. Resolve by model source.
+      const leftRig = modelMode === 'v2' ? activeRig.right : activeRig.left;
+      const rightRig = modelMode === 'v2' ? activeRig.left : activeRig.right;
       bones = {
-        armL: activeRig.right.upperArm,
-        armR: activeRig.left.upperArm,
-        armEndL: activeRig.right.hand,
-        armEndR: activeRig.left.hand,
+        armL: leftRig.upperArm,
+        armR: rightRig.upperArm,
+        armEndL: leftRig.hand,
+        armEndR: rightRig.hand,
         handControlL: leftControl,
         handControlR: rightControl,
-        upperL: activeRig.right.upperArm,
-        foreL: activeRig.right.forearm,
-        upperR: activeRig.left.upperArm,
-        foreR: activeRig.left.forearm,
-        handL: activeRig.right.hand,
-        handR: activeRig.left.hand,
-        fingersL: activeRig.rightFingerJoints,
-        fingersR: activeRig.leftFingerJoints
+        upperL: leftRig.upperArm,
+        foreL: leftRig.forearm,
+        upperR: rightRig.upperArm,
+        foreR: rightRig.forearm,
+        handL: leftRig.hand,
+        handR: rightRig.hand,
+        fingersL: modelMode === 'v2' ? activeRig.rightFingerJoints : activeRig.leftFingerJoints,
+        fingersR: modelMode === 'v2' ? activeRig.leftFingerJoints : activeRig.rightFingerJoints
       };
     } else {
       // The authored FPS GLTF is mirrored in screen space: the source "R" chain
@@ -749,13 +750,14 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const wristAfterUpper = tip.getWorldPosition(new THREE.Vector3());
       rotateBoneWorldVector(fore, wristAfterUpper.clone().sub(elbowAfterUpper), target.clone().sub(targetElbow));
       model.updateMatrixWorld(true);
-      if (modelMode === 'v2' || modelMode === 'legacy') {
+      if (modelMode === 'v2' || modelMode === 'legacy' || modelMode === 'procedural') {
         const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
-        // Rocketbox fingers run along local +X; the authored FPS-Arms fingers run along local +Y.
-        // Align the real finger direction to the forearm/punch line, preserving the palm roll.
+        // Rocketbox: +X; FPS-Arms: +Y; procedural hand: -Y from wrist to knuckles.
         const localFingerAxis = modelMode === 'v2'
           ? new THREE.Vector3(1, 0, 0)
-          : new THREE.Vector3(0, 1, 0);
+          : modelMode === 'procedural'
+            ? new THREE.Vector3(0, -1, 0)
+            : new THREE.Vector3(0, 1, 0);
         const fingerDirection = localFingerAxis.applyQuaternion(handWorld).normalize();
         const punchDirection = target.clone().sub(targetElbow).normalize();
         rotateBoneWorldVector(hand, fingerDirection, punchDirection);
@@ -801,7 +803,11 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         const elbowAngle = (shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3): number =>
           THREE.MathUtils.radToDeg(shoulder.clone().sub(elbow).angleTo(wrist.clone().sub(elbow)));
         const fistAlignment = (hand: THREE.Bone, elbow: THREE.Vector3, wrist: THREE.Vector3): number => {
-          const localFingerAxis = modelMode === 'v2' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+          const localFingerAxis = modelMode === 'v2'
+            ? new THREE.Vector3(1, 0, 0)
+            : modelMode === 'procedural'
+              ? new THREE.Vector3(0, -1, 0)
+              : new THREE.Vector3(0, 1, 0);
           const fingerDirection = localFingerAxis.applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).normalize();
           return THREE.MathUtils.radToDeg(fingerDirection.angleTo(wrist.clone().sub(elbow).normalize()));
         };
@@ -1109,7 +1115,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         target.dispose();
       }
     };
-    window.__cinconArms = { state: 'ready', lastMove: '', model: modelMode === 'procedural' ? 'Cincon code-generated anatomical skin, hands and cotton sleeves' : modelMode === 'v2' ? 'Cincon photorealistic human viewmodel v2' : 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: { ...cameraDebug, assetVersion: modelMode === 'procedural' ? 3 : isV2 ? 2 : 1, modelMode, crop: v2Model?.crop ?? null }, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: modelMode === 'procedural' ? 'Cincon anatomical bare-skin arms, Galatasaray cotton sleeves and rigged fists' : modelMode === 'v2' ? 'Cincon photorealistic human viewmodel v2' : 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: { ...cameraDebug, assetVersion: modelMode === 'procedural' ? 3 : isV2 ? 2 : 1, modelMode, crop: v2Model?.crop ?? null }, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
 
     return {
       state: 'ready',

@@ -17,8 +17,8 @@ The browser report separates arms-only motion verification from full face/worker
 
 ## First-person boxing arms
 
-The live first-person overlay uses the purpose-authored FPS-Arms-3D asset, not a cropped full-body avatar. Its complete two-arm mesh has 85 skeletal joints, separate upper-arm, forearm, hand and finger chains, an authored FPS camera, and PBR base-colour, normal and metallic-roughness maps. The AK and magazine meshes are stripped before Three.js loads the GLTF; only the arms mesh and its rig are rendered.
+The live viewmodel uses a code-generated anatomical two-arm rig: natural medium skin, visible wrists and hands with five independently rigged fingers and thumbs, and separate red/yellow cotton short sleeves. It does not use the old FPS-Arms gun-holding asset in the default game. That third-party model is available only for comparison with `?arms=fps`.
 
-The source revision is pinned to `Ayush-Mohanty/FPS-Arms-3D@c80a452e680c5a27c9e936176eb17e446869529a`. The underlying Sketchfab asset is “FPS AK-74m animations” by Cransh, with hands credited to DJMaesen, under CC BY 4.0. The packaging project includes an MIT notice; both notices and attribution ship in `public/cincon-arms/` and are retained in `licenses/`. The existing CMU strike clips and 85-joint arm/finger rig drive the boxing controller.
+The procedural model is a fallback to a paid generated asset, not a claim of photogrammetric realism. It uses Three.js geometry with PBR colour, normal and roughness maps, separate left/right arm chains, independent finger joints, and the same boxing IK/CMU animation controller. The game closes the fingers into fists at rest and during punch/recovery.
 
-The Rocketbox full-body GLB and procedural arms remain opt-in experiments (`?viewmodel=fullbody` and `?arms=procedural`); neither is the default game viewmodel. Chromium checks the loaded arms mesh, bilateral pixel coverage, guard geometry, six strike/recovery clips and the on-screen panel bounds. The opponent's face and torso must remain unobstructed.
+The optional Rocketbox full-body crop remains available at `?viewmodel=fullbody`. The browser tests check the live arms mesh, skin/fabric material maps, bilateral pixel coverage, guard geometry, six strike/recovery clips, and action-panel bounds. The opponent's face and torso must remain unobstructed.

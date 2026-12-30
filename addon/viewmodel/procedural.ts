@@ -17,7 +17,7 @@ function hash(x: number, y: number, seed: number): number {
   return (n >>> 0) / 4294967295;
 }
 
-function makeTextureSet(seed: number, fabric: boolean): {
+function makeTextureSet(seed: number, fabric: boolean, customBase?: [number, number, number]): {
   color: THREE.DataTexture;
   normal: THREE.DataTexture;
   roughness: THREE.DataTexture;
@@ -28,7 +28,7 @@ function makeTextureSet(seed: number, fabric: boolean): {
   const normal = new Uint8Array(pixels * 4);
   const roughness = new Uint8Array(pixels * 4);
   const height = new Float32Array(pixels);
-  const base = fabric ? [35, 37, 41] : [190, 143, 119];
+  const base = customBase ?? (fabric ? [35, 37, 41] : [190, 143, 119]);
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -91,10 +91,10 @@ function makeTextureSet(seed: number, fabric: boolean): {
   };
 }
 
-function makeMaterial(seed: number, fabric: boolean): THREE.MeshPhysicalMaterial {
-  const maps = makeTextureSet(seed, fabric);
+function makeMaterial(seed: number, fabric: boolean, fabricBase?: [number, number, number]): THREE.MeshPhysicalMaterial {
+  const maps = makeTextureSet(seed, fabric, fabricBase);
   return new THREE.MeshPhysicalMaterial({
-    name: fabric ? 'cincon-charcoal-cotton' : 'cincon-natural-skin',
+    name: fabric ? 'cincon-jersey-cotton' : 'cincon-natural-skin',
     color: 0xffffff,
     map: maps.color,
     normalMap: maps.normal,
@@ -451,7 +451,8 @@ export function createProceduralBoxingArms(): ProceduralBoxingArms {
   const root = new THREE.Group();
   root.name = 'cincon-procedural-human-arms';
   const skin = makeMaterial(0x2a71, false);
-  const fabric = makeMaterial(0x19c3, true);
+  const leftFabric = makeMaterial(0x19c3, true, [184, 8, 42]);
+  const rightFabric = makeMaterial(0x19c4, true, [239, 187, 0]);
   const nail = new THREE.MeshPhysicalMaterial({
     name: 'natural-fingernail',
     color: 0xe4b9a7,
@@ -468,8 +469,8 @@ export function createProceduralBoxingArms(): ProceduralBoxingArms {
     depthWrite: false
   });
 
-  const left = createArmSide(root, 'L', skin, fabric, nail, crease);
-  const right = createArmSide(root, 'R', skin, fabric, nail, crease);
+  const left = createArmSide(root, 'L', skin, leftFabric, nail, crease);
+  const right = createArmSide(root, 'R', skin, rightFabric, nail, crease);
   const mergedDrawGroups = mergeBoneDrawCalls(root);
   root.userData.mergedDrawGroups = mergedDrawGroups;
   root.userData.renderMeshCount = (() => { let count = 0; root.traverse((object) => { if ((object as THREE.Mesh).isMesh) count++; }); return count; })();
