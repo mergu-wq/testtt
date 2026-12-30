@@ -366,6 +366,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         ? armsCenter.clone().addScaledVector(up, modelMode === 'procedural'
           ? Math.max(0.72, Math.min(0.88, armsSize.y * 0.84))
           : Math.max(0.28, Math.min(0.36, armsSize.y * 0.65))
+        )
         : armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
       let requiredDistance = 0;
       for (const corner of corners) {
