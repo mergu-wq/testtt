@@ -70,8 +70,12 @@ const triangleCount = primitives.reduce((sum, primitive) => {
   return sum;
 }, 0);
 const materialNames = materials.map((material) => String(material.name ?? '').toLowerCase());
-const hasSkin = materialNames.some((name) => /(skin|flesh|body)/i.test(name));
-const hasShirt = materialNames.some((name) => /(shirt|cloth|fabric|cotton)/i.test(name));
+const materialMaps = materials.map((material) => ({
+  name: String(material.name ?? ''),
+  baseColor: Boolean(material.pbrMetallicRoughness?.baseColorTexture),
+  normal: Boolean(material.normalTexture),
+  roughness: Boolean(material.pbrMetallicRoughness?.metallicRoughnessTexture)
+}));
 const forbiddenNames = nodes.map((node) => String(node.name ?? '')).filter((name) => /(ak74|rifle|weapon|magazine|pistol|gun)/i.test(name));
 const names = nodes.map((node) => String(node.name ?? '').toLowerCase().replace(/mixamorig/g, '').replace(/[^a-z0-9]/g, ''));
 const containsAny = (list) => list.some((needle) => names.some((name) => name.includes(needle)));
@@ -88,19 +92,14 @@ for (const [label, aliases] of [
 const leftFingerNames = names.filter((name) => /lefthand.*(thumb|index|middle|ring|pinky|little|finger)|handl.*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*l$/i.test(name));
 const rightFingerNames = names.filter((name) => /righthand.*(thumb|index|middle|ring|pinky|little|finger)|handr.*(thumb|index|middle|ring|pinky|little|finger)|(thumb|index|middle|ring|pinky|little|finger).*r$/i.test(name));
 const fingerNames = [...new Set([...leftFingerNames, ...rightFingerNames])];
-const namedMaterials = materials.map((material) => ({
-  name: String(material.name ?? '').toLowerCase(),
-  hasBaseColor: Boolean(material.pbrMetallicRoughness?.baseColorTexture),
-  hasNormal: Boolean(material.normalTexture)
-}));
-const skinMaterial = namedMaterials.find((material) => /(skin|flesh|body)/i.test(material.name));
-const shirtMaterial = namedMaterials.find((material) => /(shirt|cloth|fabric|cotton)/i.test(material.name));
+const materialNamesForReport = materials.map((material) => String(material.name ?? ''));
 const checks = {
   meshes: meshes.length > 0,
   skinnedPrimitives: skinnedPrimitives.length > 0,
   jointCount: jointCount >= 35,
-  skinAndShirtMaterials: hasSkin && hasShirt && Boolean(skinMaterial?.hasBaseColor) && Boolean(shirtMaterial?.hasBaseColor),
-  normalMaps: namedMaterials.some((material) => material.hasNormal),
+  pbrBaseColor: materialMaps.some((material) => material.baseColor),
+  normalMaps: materialMaps.some((material) => material.normal),
+  roughnessMaps: materialMaps.some((material) => material.roughness),
   images: images.length >= 2,
   requiredArmBones: missing.length === 0,
   fingerJoints: leftFingerNames.length >= 10 && rightFingerNames.length >= 10,
@@ -111,8 +110,9 @@ const problems = [];
 if (!checks.meshes) problems.push('No mesh objects.');
 if (!checks.skinnedPrimitives) problems.push('No skinned primitives with JOINTS_0 and WEIGHTS_0.');
 if (!checks.jointCount) problems.push('Expected at least 35 skin joints; found ' + jointCount + '.');
-if (!checks.skinAndShirtMaterials) problems.push('Separate skin and shirt materials with base-colour maps are required.');
-if (!checks.normalMaps) problems.push('At least one normal map is required; normal maps on both skin and shirt are preferred.');
+if (!checks.pbrBaseColor) problems.push('At least one base-colour texture is required.');
+if (!checks.normalMaps) problems.push('At least one normal map is required.');
+if (!checks.roughnessMaps) problems.push('At least one metallic-roughness/roughness texture is required.');
 if (!checks.images) problems.push('At least two embedded or referenced texture images are required.');
 if (!checks.requiredArmBones) problems.push('Missing semantic arm joints: ' + missing.join(', '));
 if (!checks.fingerJoints) problems.push('Expected at least 10 named finger joints per hand; found ' + leftFingerNames.length + ' left and ' + rightFingerNames.length + ' right.');
@@ -127,6 +127,7 @@ const report = [
   'SKINNED_PRIMITIVES=' + skinnedPrimitives.length,
   'JOINTS=' + jointCount,
   'MATERIALS=' + materialNames.join(', '),
+  'MATERIAL_MAPS=' + JSON.stringify(materialMaps),
   'TEXTURE_IMAGES=' + images.length,
   'TRIANGLES=' + triangleCount,
   'LEFT_FINGER_JOINTS=' + leftFingerNames.length,

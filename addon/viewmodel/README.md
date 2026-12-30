@@ -8,9 +8,9 @@ The current `cincon-arms` asset is extracted from the Sketchfab model "FPS AK-74
 
 ## Authoring route
 
-1. Generate a complete adult human in a neutral A-pose. Keep both arms separated from the torso and fingers naturally spaced. Use a plain short-sleeve cotton T-shirt, exposed natural skin from sleeve hem to fingertips, no gloves, no jewelry, no tattoos, no props.
-2. Produce a textured PBR mesh at 30k–60k triangles (target 50k) with 2K maps. Keep skin and shirt as separate material slots. Geometry must preserve individual fingers and the thumb web.
-3. Rig the full human first; automated humanoid riggers are more reliable with a complete figure than with a detached pair of arms. Then create a viewmodel export retaining the upper chest/shoulder/arms/hands and all required joints. Remove head/legs from visible geometry, not the armature hierarchy needed for deformation. Keep the chest and shoulder geometry continuous with both sleeves.
+1. Preferred generation route: Meshy 7.5 in full mode with PBR, A-pose, humanoid rigging and individual finger rigging enabled. This endpoint can return a textured `rigged_character_glb` in one request. Generate a complete adult human, not a detached pair of arms. Keep both arms separated from the torso and fingers naturally spaced. Use a plain short-sleeve cotton T-shirt and exposed natural skin from sleeve hem to fingertips.
+2. Remesh to approximately 50k triangles (acceptable 20k–120k) with 2K PBR maps. Prefer separate skin and shirt material slots. If the generator merges the surfaces into one material, keep a working roughness map and verify the skin/fabric distinction visually before acceptance. Geometry must preserve individual fingers and the thumb web.
+3. Request humanoid rigging and individual finger joints in the same Meshy 7.5 job. Automated humanoid riggers are more reliable with a complete figure than with a detached pair of arms. Then create a viewmodel export retaining the upper chest/shoulder/arms/hands and all required joints. Remove head/legs from visible geometry, not the armature hierarchy needed for deformation. If finger rigging is missing, do not accept the asset; use a separate rigging/Blender repair stage. Keep the chest and shoulder geometry continuous with both sleeves.
 4. In Blender, inspect both sides and the underside. Correct shoulder/elbow/wrist weights, finger hinges, normals, sleeve openings and any cloth intersections. Set the export rest pose to a neutral A-pose; the runtime builds the boxer guard from that pose.
 5. Export GLB 2.0 with embedded textures, skin weights, normals, tangents and separate skin/fabric materials. Compress textures to KTX2 where practical and geometry with Meshopt. Keep the finished asset under 15 MB; aim lower where visual quality permits.
 6. Place the final file at `addon/viewmodel/assets/model.glb` in this repository. `ci/apply-addon.mjs` copies it into `upstream/public/cincon-viewmodel/model.glb`; the runtime URL is `/cincon-viewmodel/model.glb`.
@@ -28,11 +28,20 @@ The viewmodel must visibly contain:
 
 ## Material contract
 
-- Skin and fabric must be separate materials. Name them with `skin`/ `flesh` and `shirt`/ `cloth`/ `fabric` tokens so the runtime can apply appropriate roughness without guessing.
+- Prefer separate skin and fabric materials, named with `skin`/`flesh` and `shirt`/`cloth`/`fabric` tokens so the runtime can apply appropriate roughness. A single material is acceptable only if its roughness map distinguishes skin and cloth and visual review confirms the result.
 - Both materials need base-color maps. Skin and cloth should have normal maps; roughness maps are strongly preferred.
 - Skin: natural, non-orange/non-plastic skin tones; subtle pores and realistic roughness variation. Avoid exaggerated waxy subsurface scattering.
 - Shirt: matte cotton, fine weave, natural folds and a visible sleeve hem. Do not bake camouflage or a photographic image into the colour map.
 - Preserve sRGB for base colour and linear colour space for normal/roughness/metallic maps.
+
+## Generation recipe
+
+- Endpoint: `meshy/v7.5/text-to-3d`.
+- Mode: `full`; output format: GLB only.
+- Pose: A-pose; rigging and finger rigging enabled; Mixamo skeleton template.
+- PBR: enabled, 2K textures, triangle topology, remesh target 50,000 polygons.
+- Do not request the model's generic walk/run animations for gameplay; the project will author the boxer guard, jab and cross after the rig is inspected.
+- The exact saved prompt and request settings are in `generation-prompt.txt` and `generation-request.json`.
 
 ## Runtime integration plan
 

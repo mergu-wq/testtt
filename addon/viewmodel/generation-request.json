@@ -1,25 +1,49 @@
 {
-  "status": "rejected_before_submission",
+  "status": "rejected_before_submission_due_to_existing_account_balance_block",
   "provider": "fal",
-  "endpoint_id": "hunyuan-3d/v3.6/text-to-3d",
-  "recommendation_id": "0b823392-a940-4c29-ac9b-c4039808f83a",
-  "model_selection": "selected by current published text-to-3D guidance",
+  "endpoint_id": "meshy/v7.5/text-to-3d",
+  "decision_id": "b2365e18-52d2-4c23-95a6-985b6c09c4da",
+  "model_choice_reason": "Single-request output schema explicitly provides rigged_character_glb and supports include_fingers=true, A-pose, PBR, remeshing and GLB output. This avoids a separate OBJ-to-GLB conversion and rigging request.",
   "input": {
-    "prompt": "Photorealistic adult male human full-body game character in a neutral A-pose, front-facing, with anatomically correct realistic proportions. Plain fitted charcoal-black short-sleeve cotton T-shirt with visible ribbed sleeve hems and natural fabric folds. Natural medium-light warm beige human skin on both exposed arms, forearms and hands, subtle pores and realistic skin colour variation; no tattoos, jewelry, gloves or props. Both hands anatomically correct with five distinct fingers and thumbs, clean separated fingers in a relaxed neutral pose. Neutral studio lighting, realistic PBR surface detail, clean silhouette suitable for skeletal rigging. No weapons, text, logos or background objects. Designed to be rigged as a full humanoid, then cropped to a first-person boxing viewmodel from upper chest to fingertips.",
-    "generate_type": "Normal",
-    "face_count": 50000,
-    "face_strict_mode": false,
+    "prompt": "Photorealistic adult male full-body game character in a neutral symmetrical A-pose, front-facing. Anatomically correct proportions, both arms held slightly away from the torso with relaxed open hands and individually separated fingers and thumbs. Plain fitted charcoal-black short-sleeve cotton T-shirt with clear sleeve hems, natural cloth folds and no logo. Exposed upper arms, forearms, wrists and hands in natural medium-light warm human skin with subtle pores and realistic colour variation. Bare hands, five distinct fingers and visible thumbs. Clearly distinguish skin from cotton fabric, clean UVs and physically based surface detail. Neutral studio lighting. No props or weapons.",
+    "mode": "full",
+    "topology": "triangle",
+    "target_polycount": 50000,
     "enable_pbr": true,
+    "pose_mode": "a-pose",
+    "enable_prompt_expansion": false,
+    "texture_prompt": "Natural medium-light warm beige human skin with subtle pores, fine tonal variation and realistic non-waxy roughness. Matte charcoal cotton fabric with a fine weave, visible sleeve hems and soft natural folds. Keep skin clearly distinct from fabric with physically based base-colour, normal and roughness information. No camouflage, gloves, glossy plastic or printed logos.",
+    "enable_rigging": true,
+    "rigging_height_meters": 1.78,
+    "skeleton_template": "mixamo",
+    "include_fingers": true,
+    "enable_animation": false,
+    "enable_safety_checker": true,
+    "should_remesh": true,
     "texture_resolution": "2k",
-    "texture_format": "png",
-    "seamless_texture": false
+    "target_formats": [
+      "glb"
+    ],
+    "auto_size": true,
+    "origin_at": "center",
+    "alpha_thumbnail": true,
+    "thumbnail_resolution": 1024
   },
-  "outcome": {
-    "http_status": 403,
-    "reason": "balance_exhausted",
+  "expected_outputs": [
+    "rigged_character_glb",
+    "model_glb",
+    "thumbnail"
+  ],
+  "constraints": {
+    "file_target": "under 15 MiB after optimisation",
+    "rig": "both arms, elbows, wrists, hands and individually rigged fingers",
+    "render": "upper chest, shoulders, short shirt sleeves, exposed forearms and hands",
+    "surface": "natural skin and matte cotton shirt, distinct via material slots or roughness map"
+  },
+  "account_block": {
+    "code": "balance_exhausted",
     "submitted": false,
     "charged": false,
-    "required_action": "Add credits to the connected fal account Mert, then run the same saved request once after checking account readiness."
-  },
-  "next_stage": "After the textured full-body A-pose mesh is generated, use a humanoid 3D-rigging operation, then inspect and export the upper-chest/arms/hands viewmodel as GLB."
+    "retry_policy": "Do not submit again until the account owner confirms credits were added and a read-only account check returns ready."
+  }
 }

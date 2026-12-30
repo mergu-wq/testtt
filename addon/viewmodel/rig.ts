@@ -143,18 +143,22 @@ export async function loadCinconViewModelV2(
   const jointCount = Math.max(0, ...skinnedMeshes.map((mesh) => mesh.skeleton?.bones.length ?? 0));
   if (jointCount < 35) throw new Error('Viewmodel rig is too small: expected at least 35 joints, found ' + jointCount + '.');
 
-  const materials = new Set<string>();
+  const materials: THREE.MeshStandardMaterial[] = [];
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh) return;
-    for (const material of (Array.isArray(mesh.material) ? mesh.material : [mesh.material])) {
-      if (material?.name) materials.add(material.name.toLowerCase());
+    for (const item of (Array.isArray(mesh.material) ? mesh.material : [mesh.material])) {
+      materials.push(item as THREE.MeshStandardMaterial);
     }
   });
-  const hasSkin = [...materials].some((name) => /(skin|flesh|body)/i.test(name));
-  const hasShirt = [...materials].some((name) => /(shirt|cloth|fabric|cotton)/i.test(name));
-  if (!hasSkin || !hasShirt) {
-    throw new Error('Viewmodel needs separate named skin and shirt materials. Found: ' + [...materials].join(', '));
+  if (!materials.length || !materials.some((material) => Boolean(material.map))) {
+    throw new Error('Viewmodel needs at least one textured PBR material with a base-colour map.');
+  }
+  if (!materials.some((material) => Boolean(material.normalMap))) {
+    throw new Error('Viewmodel is missing a tangent-space normal map.');
+  }
+  if (!materials.some((material) => Boolean(material.roughnessMap))) {
+    throw new Error('Viewmodel is missing PBR roughness information.');
   }
 
   const rig = resolveRig(root);

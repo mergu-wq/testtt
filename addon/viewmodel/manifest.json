@@ -13,10 +13,11 @@
     ],
     "minSkinJoints": 35,
     "minSkinnedMeshes": 1,
-    "minMaterialSlots": 2,
+    "minMaterialSlots": 1,
     "requiredMaps": [
       "baseColor",
-      "normal"
+      "normal",
+      "roughness"
     ],
     "recommendedMaps": [
       "roughness"
@@ -25,7 +26,11 @@
       "skin",
       "shirt"
     ],
-    "stagedPath": "upstream/public/cincon-viewmodel/model.glb"
+    "stagedPath": "upstream/public/cincon-viewmodel/model.glb",
+    "separateMaterialsRecommended": [
+      "skin",
+      "shirt"
+    ]
   },
   "visibleParts": [
     "upper-chest",
@@ -69,5 +74,21 @@
       "metallic": "linear"
     }
   },
-  "note": "Technical contract only; generated GLB is not present yet."
+  "note": "This is a technical contract only. No generated GLB is bundled yet.",
+  "generation": {
+    "endpoint": "meshy/v7.5/text-to-3d",
+    "mode": "full",
+    "poseMode": "a-pose",
+    "enableRigging": true,
+    "includeFingers": true,
+    "skeletonTemplate": "mixamo",
+    "enablePbr": true,
+    "textureResolution": "2k",
+    "shouldRemesh": true,
+    "topology": "triangle",
+    "targetPolycount": 50000,
+    "targetFormats": [
+      "glb"
+    ]
+  }
 }
