@@ -144,6 +144,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
   window.__cinconArms = { state: 'loading', lastMove: '', model: 'FPS-Arms-3D / arms mesh only' };
 
   let renderer: THREE.WebGLRenderer | undefined;
+  let v2Model: CinconViewModelV2 | undefined;
   let loadStage = 'create-webgl-renderer';
   try {
     loadStage = 'configure-webgl-renderer';
@@ -166,7 +167,6 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     scene.add(fill);
 
     let model: THREE.Group;
-    let v2Model: CinconViewModelV2 | undefined;
     let isV2 = false;
     const v2Url = new URL('/cincon-viewmodel/model.glb', window.location.href).href;
     loadStage = 'probe-photorealistic-viewmodel-v2';
