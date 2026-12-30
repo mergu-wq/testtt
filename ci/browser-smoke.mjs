@@ -43,7 +43,7 @@ try {
     worker.on('close', () => diagnostics.push('worker closed: ' + worker.url()));
     worker.on('pageerror', (error) => pageErrors.push('worker ' + worker.url() + ': ' + String(error)));
   });
-  await page.goto('http://127.0.0.1:4173/?armsDebug=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#cg-panel', { polling: 100, timeout: 30000 });
   const buttonCount = await page.locator('#cg-buttons button').count();
   if (buttonCount !== 6) throw new Error('Expected six action buttons; found ' + buttonCount + '.');
@@ -63,8 +63,32 @@ try {
   }
   const armsCanvas = page.locator('#cincon-arms-canvas');
   if (await armsCanvas.count() !== 1) throw new Error('The first-person arms canvas was not mounted.');
-  await page.evaluate(() => window.__cinconArms?.showTest?.(true));
-  await page.waitForFunction(() => (window.__cinconArms?.renderFrames ?? 0) >= 3, null, { polling: 100, timeout: 10000 });
+  // No debug flag or manual showTest call: normal startup must reveal the actual
+  // WebGL hands independently of the face engine reaching its interactive phase.
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('#cincon-arms-canvas');
+    return canvas instanceof HTMLCanvasElement
+      && getComputedStyle(canvas).opacity === '1'
+      && canvas.width > 0 && canvas.height > 0
+      && (window.__cinconArms?.renderFrames ?? 0) >= 3;
+  }, null, { polling: 100, timeout: 12000 });
+  const armsVisibility = await page.evaluate(() => {
+    const canvas = document.querySelector('#cincon-arms-canvas');
+    const rect = canvas?.getBoundingClientRect();
+    return {
+      opacity: canvas instanceof HTMLCanvasElement ? getComputedStyle(canvas).opacity : 'missing',
+      width: canvas instanceof HTMLCanvasElement ? canvas.width : 0,
+      height: canvas instanceof HTMLCanvasElement ? canvas.height : 0,
+      cssWidth: rect?.width ?? 0,
+      cssHeight: rect?.height ?? 0,
+      renderFrames: window.__cinconArms?.renderFrames ?? 0,
+      rendering: window.__cinconArms?.rendering ?? false,
+      facePhase: window.nobody?.durum?.evre ?? 'unknown'
+    };
+  });
+  if (armsVisibility.opacity !== '1' || armsVisibility.cssWidth < 100 || armsVisibility.cssHeight < 100 || armsVisibility.renderFrames < 3) {
+    throw new Error('First-person boxing guard did not become visible on the normal startup path: ' + JSON.stringify(armsVisibility));
+  }
   const guardState = await page.evaluate(() => ({
     mode: window.__cinconArms?.guardMode ?? 'missing',
     left: window.__cinconArms?.guardLeftNdc ?? null,
@@ -276,7 +300,14 @@ try {
       && window.__cinconArms?.animationState === 'playing'
       && (window.__cinconArms?.animationFrames ?? 0) >= 2, null, { polling: 100, timeout: 8000 });
     uiHitState = await page.evaluate(() => ({
-      game: window.__cinconGameDebug?.snapshot() ?? null,
+      game: {
+        ready: Array.from(document.querySelectorAll('#cg-buttons button')).some((button) => !button.disabled),
+        handsReady: window.__cinconArms?.state === 'ready',
+        canvasOpacity: document.querySelector('#cincon-arms-canvas') instanceof HTMLCanvasElement
+          ? getComputedStyle(document.querySelector('#cincon-arms-canvas')).opacity
+          : 'missing',
+        status: document.querySelector('#cg-status')?.textContent ?? ''
+      },
       lastMove: window.__cinconArms?.lastMove ?? '',
       animationState: window.__cinconArms?.animationState ?? 'unknown',
       renderFrames: window.__cinconArms?.renderFrames ?? 0,
@@ -349,6 +380,7 @@ try {
     'ARMS_MESH_QUALITY=' + JSON.stringify(armsMeshes.map(({ name, vertices, triangles, skeletonJoints, materialMaps }) => ({ name, vertices, triangles, skeletonJoints, materialMaps }))),
     'ARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}),
     'ARMS_RENDER_FRAMES=' + renderedFrameCount,
+    'ARMS_VISIBILITY=' + JSON.stringify(armsVisibility),
     'ARMS_FRAMING=FIT',
     'ANIMATIONS=6/6',
     'PANEL_BUTTON_3D_HIT=' + JSON.stringify(uiHitState),
