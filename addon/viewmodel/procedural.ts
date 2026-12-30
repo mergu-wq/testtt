@@ -258,7 +258,7 @@ function makeDigit(
     );
 
     if (segmentIndex === lengths.length) {
-      const nailMesh = addSoftForm(
+      addSoftForm(
         joint, nail, 'nail-' + digit.toLowerCase(),
         new THREE.Vector3(length * 0.63, -radius * 0.74, 0),
         new THREE.Vector3(length * 0.23, radius * 0.66, Math.max(0.0012, radius * 0.12)), 18
