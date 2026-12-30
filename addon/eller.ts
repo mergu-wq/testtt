@@ -424,10 +424,17 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       for (let i = 0; i < list.length; i++) {
         const base = basePose.get(list[i]);
         if (!base) continue;
-        const isThumb = i >= 16;
-        const segment = isThumb ? i - 16 : i % 4;
+        const jointName = list[i].name.toLowerCase();
+        // Mixamo orders thumb joints differently from the legacy FPS rig.
+        // Identify the digit from its bone name instead of assuming skeleton array order.
+        const isThumb = isV2 ? jointName.includes('thumb') : i >= 16;
+        const levelMatch = isV2 ? jointName.match(/([1-4])(?:end)?$/) : null;
+        const segment = isV2 && levelMatch
+          ? THREE.MathUtils.clamp(Number(levelMatch[1]) - 1, 0, (isThumb ? thumbCurl : fingerCurl).length - 1)
+          : isThumb ? i - 16 : i % 4;
         const axis = isThumb ? thumbFlex : fingerAxis;
-        const flex = isThumb ? thumbCurl[segment] : fingerCurl[segment];
+        const flexValues = isThumb ? thumbCurl : fingerCurl;
+        const flex = flexValues[Math.min(segment, flexValues.length - 1)];
         list[i].quaternion.copy(base).multiply(tmp.setFromAxisAngle(axis, flex * amount));
       }
     };
