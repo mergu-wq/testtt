@@ -8,31 +8,31 @@ for(let m=0;m<nm;m++){const mat=b.readUInt32LE(o),nv=b.readUInt32LE(o+4),ni=b.re
 for(let i=0;i<nv;i++){let q=o+i*52;vs.push({p:[0,1,2].map(k=>b.readFloatLE(q+k*4)),n:[0,1,2].map(k=>b.readFloatLE(q+12+k*4)),uv:[b.readFloatLE(q+24),b.readFloatLE(q+28)],c:[0,1,2].map(k=>b.readFloatLE(q+32+k*4))});}
 o+=nv*52;const ix=new Uint32Array(ni);for(let i=0;i<ni;i++)ix[i]=b.readUInt32LE(o+i*4);o+=ni*4;meshes.push({mat,vs,ix});}
 if(o!==b.length||nm!==3||meshes[0].mat!==4||meshes[1].mat!==1||meshes[2].mat!==1)throw Error('Unexpected upstream mesh layout');
-function keepNativeSleeves(mesh){
+function keepNativeSleeve(mesh,sign){
  const used=new Map(),vs=[],ix=[];
  for(let t=0;t<mesh.ix.length;t+=3){
   const tri=[mesh.ix[t],mesh.ix[t+1],mesh.ix[t+2]].map(i=>mesh.vs[i]);
-  // The upstream shirt is one connected cloth mesh. Retain its two sleeve
-  // panels around the native armholes, excluding the torso/chest from the overlay.
-  if(!tri.every(v=>Math.abs(v.p[0])>.155 && v.p[1]<-.19 && v.p[1]>-.49))continue;
+  // Split the connected native tee into two sleeve panels, each skinned to
+  // its matching armature so the cloth follows shoulder and upper-arm motion.
+  if(!tri.every(v=>sign*v.p[0]>.155 && v.p[1]<-.19 && v.p[1]>-.49))continue;
   for(let k=0;k<3;k++){const old=mesh.ix[t+k];let n=used.get(old);if(n===undefined){n=vs.length;used.set(old,n);vs.push(mesh.vs[old]);}ix.push(n);}
  }
- if(ix.length<300)throw Error('Native shirt sleeve crop removed too much geometry; inspect source shirt dimensions.');
+ if(ix.length<300)throw Error('Native sleeve crop removed too much geometry on side '+sign+'.');
  return {...mesh,vs,ix:Uint32Array.from(ix)};
 }
-meshes[0]=keepNativeSleeves(meshes[0]);
+const sleeves=[keepNativeSleeve(meshes[0],1),keepNativeSleeve(meshes[0],-1)];
 const chunks=[];let bl=0;const views=[],acc=[];
 function add(raw,target){let pad=(4-bl%4)%4;if(pad){chunks.push(Buffer.alloc(pad));bl+=pad;}let buf=Buffer.isBuffer(raw)?raw:Buffer.from(raw.buffer,raw.byteOffset,raw.byteLength);let v={buffer:0,byteOffset:bl,byteLength:buf.length};if(target)v.target=target;views.push(v);chunks.push(buf);bl+=buf.length;return views.length-1;}
 function ac(raw,ct,type,count,target,min,max){let v=add(raw,target);acc.push({bufferView:v,componentType:ct,type,count,...(min?{min}:{}),...(max?{max}:{})});return acc.length-1;}
 const F=a=>Float32Array.from(a),U=a=>Uint32Array.from(a),S=a=>Uint16Array.from(a);
-const glMeshes=[],nodes=[{name:'Native tailored shirt and integrated sleeves'}],skins=[],roots=[0];
+const glMeshes=[],nodes=[],skins=[],roots=[];
 const mats=[{name:'Native shirt fabric',pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],metallicFactor:0,roughnessFactor:.72},doubleSided:true},{name:'Native spectral skin',pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],metallicFactor:0,roughnessFactor:.62},doubleSided:true}];
 function meshOut(m,name,skin,js,ws){let ps=m.vs.map(v=>v.p),ns=m.vs.map(v=>v.n),uv=m.vs.map(v=>v.uv),cs=m.vs.map(v=>[...v.c,1]);let lo=[0,1,2].map(k=>Math.min(...ps.map(v=>v[k]))),hi=[0,1,2].map(k=>Math.max(...ps.map(v=>v[k])));
 let a={POSITION:ac(F(ps.flat()),5126,'VEC3',ps.length,34962,lo,hi),NORMAL:ac(F(ns.flat()),5126,'VEC3',ns.length,34962),TEXCOORD_0:ac(F(uv.flat()),5126,'VEC2',uv.length,34962),COLOR_0:ac(F(cs.flat()),5126,'VEC4',cs.length,34962)};
 if(js){a.JOINTS_0=ac(S(js.flat()),5123,'VEC4',js.length,34962);a.WEIGHTS_0=ac(F(ws.flat()),5126,'VEC4',ws.length,34962);}
 let mi=glMeshes.push({name,primitives:[{attributes:a,indices:ac(m.ix,5125,'SCALAR',m.ix.length,34963),material:m.mat===4?0:1,mode:4}]})-1;
 let ni=nodes.push({name,mesh:mi,...(skin!==null?{skin}:{})})-1;return ni;}
-meshOut(meshes[0],'Native shirt',null,null,null);
+
 function segdist(p,a,c){let d=c.map((v,i)=>v-a[i]),q=p.map((v,i)=>v-a[i]),t=Math.max(0,Math.min(1,q.reduce((s,v,i)=>s+v*d[i],0)/(d.reduce((s,v)=>s+v*v,0)||1)));return Math.hypot(...p.map((v,i)=>v-a[i]-t*d[i]));}
 function rigFor(side){let s=side===0?1:-1,arr=[];function push(name,parent,pos){arr.push({name,parent,pos});return arr.length-1;}
 const prefix=side?'Right':'Left';push(prefix+'Root',-1,[0,0,0]);push(prefix+'Shoulder',0,[s*.185,-.17,-.035]);push(prefix+'Arm',1,[s*.218,-.35,-.025]);push(prefix+'Elbow',2,[s*.232,-.515,-.02]);push(prefix+'ForeArm',3,[s*.25,-.68,.005]);push(prefix+'Wrist',4,[s*.258,-.78,.03]);push(prefix+'Hand',5,[s*.258,-.835,.03]);
@@ -47,7 +47,7 @@ let segments=[];for(let i=1;i<=5;i++)segments.push({a:r[i].pos,c:r[i+1].pos,j0:i
 let starts=[7,11,15,19,23];for(let f=0;f<5;f++){let n=f===4?3:4,chain=[6,...Array.from({length:n},(_,k)=>starts[f]+k)];for(let k=0;k<chain.length-1;k++)segments.push({a:r[chain[k]].pos,c:r[chain[k+1]].pos,j0:chain[k],j1:chain[k+1],scale:.025});}
 let jj=[],ww=[];for(let v of meshes[side+1].vs){let q=[v.p[0],v.p[1],v.p[2]],cands=segments.filter((x,i)=>q[1]<-.855?i>=5:i<5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);if(!cands.length)cands=segments.slice(0,5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);
 let w=cands.map(x=>Math.max(1e-8,Math.exp(-Math.pow(x.d/x.x.scale,2)))),sum=w.reduce((a,b)=>a+b,0)||1;jj.push([cands[0].x.j0,cands[1]?.x.j1??cands[0].x.j1,0,0]);ww.push([w[0]/sum,(w[1]||0)/sum,0,0]);}
-let ni=meshOut(meshes[side+1],(side?'Right':'Left')+' anatomical arm and independently articulated fingers',si,jj,ww);roots.push(ni);}
+let sleeveWeights=makeWeights(sleeves[side],r,side);let sleeveNode=meshOut(sleeves[side],(side?'Right':'Left')+' fitted shirt sleeve',si,sleeveWeights.joints,sleeveWeights.weights);roots.push(sleeveNode);let ni=meshOut(meshes[side+1],(side?'Right':'Left')+' anatomical arm and independently articulated fingers',si,jj,ww);roots.push(ni);}
 const gltf={asset:{version:'2.0',generator:'Cincon native Nobody C++ geometry exporter'},scene:0,scenes:[{nodes:roots}],nodes,meshes:glMeshes,skins,materials:mats,accessors:acc,bufferViews:views,buffers:[{byteLength:bl}]};
 let js=Buffer.from(JSON.stringify(gltf)),jp=(4-js.length%4)%4,bin=Buffer.concat([...chunks,Buffer.alloc((4-bl%4)%4)]),total=12+8+js.length+jp+8+bin.length;
 let h=Buffer.alloc(12);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(total,8);let jh=Buffer.alloc(8);jh.writeUInt32LE(js.length+jp);jh.writeUInt32LE(0x4e4f534a,4);let bh=Buffer.alloc(8);bh.writeUInt32LE(bin.length);bh.writeUInt32LE(0x004e4942,4);
