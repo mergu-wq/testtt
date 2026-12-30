@@ -17,6 +17,7 @@ export interface CinconViewModelV2 {
   rig: CinconHumanoidRig;
   meshCount: number;
   triangleCount: number;
+  crop: { keptTriangles: number; removedTriangles: number };
   dispose(): void;
 }
 
@@ -83,6 +84,125 @@ function resolveRig(root: THREE.Object3D): CinconHumanoidRig {
       leftFingerJoints.length + ' left and ' + rightFingerJoints.length + ' right.');
   }
   return { left: { ...side('left'), hand: leftHand }, right: { ...side('right'), hand: rightHand }, leftFingerJoints, rightFingerJoints };
+}
+
+const KEEP_UPPER_BODY = /(?:spine|chest|shoulder|clavicle|arm|forearm|hand|thumb|index|middle|ring|pinky|little|finger)/i;
+const DROP_BODY = /(?:head|neck|hips|upleg|thigh|leg|foot|toe|shoe|hair|eye|teeth)/i;
+
+function attributeComponent(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, vertex: number, component: number): number {
+  switch (component) {
+    case 0: return attribute.getX(vertex);
+    case 1: return attribute.getY(vertex);
+    case 2: return attribute.getZ(vertex);
+    case 3: return attribute.getW(vertex);
+    default: return 0;
+  }
+}
+
+/**
+ * Keep only triangles influenced by the chest/shoulder/arm/hand chain.
+ * Meshy emits a complete rigged human; this creates a true FPS upper-body
+ * geometry while retaining the original skin skeleton and vertex weights.
+ */
+export function cropCinconViewModelToUpperBody(root: THREE.Object3D): { keptTriangles: number; removedTriangles: number } {
+  let keptTriangles = 0;
+  let removedTriangles = 0;
+  let processedMeshes = 0;
+
+  root.traverse((object) => {
+    const mesh = object as THREE.SkinnedMesh;
+    if (!mesh.isMesh) return;
+
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) {
+      if (DROP_BODY.test(mesh.name)) mesh.visible = false;
+      return;
+    }
+
+    const source = mesh.geometry;
+    const positions = source.getAttribute('position');
+    const joints = source.getAttribute('skinIndex');
+    const weights = source.getAttribute('skinWeight');
+    if (!positions || !joints || !weights || joints.itemSize < 4 || weights.itemSize < 4) {
+      mesh.visible = false;
+      return;
+    }
+
+    const allowedJoint = mesh.skeleton.bones.map((bone) => {
+      const name = compactName(bone.name);
+      return KEEP_UPPER_BODY.test(name) && !DROP_BODY.test(name);
+    });
+    if (!allowedJoint.some(Boolean)) {
+      mesh.visible = false;
+      return;
+    }
+
+    const vertexKeep = new Float32Array(positions.count);
+    for (let vertex = 0; vertex < positions.count; vertex++) {
+      let influence = 0;
+      for (let slot = 0; slot < 4; slot++) {
+        const jointIndex = Math.round(attributeComponent(joints, vertex, slot));
+        const weight = Math.max(0, attributeComponent(weights, vertex, slot));
+        if (allowedJoint[jointIndex]) influence += weight;
+      }
+      vertexKeep[vertex] = influence;
+    }
+
+    const sourceIndex = source.index;
+    const indexCount = sourceIndex?.count ?? positions.count;
+    const sourceGroups = source.groups.length ? source.groups : [{ start: 0, count: indexCount, materialIndex: 0 }];
+    const byMaterial = new Map<number, number[]>();
+    const getIndex = (at: number): number => sourceIndex ? sourceIndex.getX(at) : at;
+    const materialFor = (at: number): number => sourceGroups.find((group) => at >= group.start && at < group.start + group.count)?.materialIndex ?? 0;
+
+    for (let at = 0; at + 2 < indexCount; at += 3) {
+      const a = getIndex(at), b = getIndex(at + 1), c = getIndex(at + 2);
+      const sa = vertexKeep[a] ?? 0, sb = vertexKeep[b] ?? 0, sc = vertexKeep[c] ?? 0;
+      const mean = (sa + sb + sc) / 3;
+      if (Math.min(sa, sb, sc) < 0.12 || mean < 0.48) {
+        removedTriangles++;
+        continue;
+      }
+      const materialIndex = materialFor(at);
+      const bucket = byMaterial.get(materialIndex) ?? [];
+      bucket.push(a, b, c);
+      byMaterial.set(materialIndex, bucket);
+      keptTriangles++;
+    }
+
+    const retained = [...byMaterial.entries()];
+    if (!retained.length) {
+      mesh.visible = false;
+      return;
+    }
+
+    const geometry = source.clone();
+    geometry.setIndex(retained.flatMap(([, indices]) => indices));
+    geometry.clearGroups();
+    if (source.groups.length || (Array.isArray(mesh.material) && mesh.material.length > 1)) {
+      let start = 0;
+      for (const [materialIndex, indices] of retained) {
+        geometry.addGroup(start, indices.length, materialIndex);
+        start += indices.length;
+      }
+    }
+
+    const bounds = new THREE.Box3();
+    const used = new Set(retained.flatMap(([, indices]) => indices));
+    for (const vertex of used) bounds.expandByPoint(new THREE.Vector3(
+      positions.getX(vertex), positions.getY(vertex), positions.getZ(vertex)
+    ));
+    geometry.boundingBox = bounds;
+    geometry.boundingSphere = new THREE.Sphere();
+    bounds.getBoundingSphere(geometry.boundingSphere);
+    mesh.geometry = geometry;
+    mesh.frustumCulled = false;
+    processedMeshes++;
+  });
+
+  if (!processedMeshes || !keptTriangles) {
+    throw new Error('Upper-body crop found no chest/shoulder/arm triangles. Check the humanoid bone names and skin weights.');
+  }
+  return { keptTriangles, removedTriangles };
 }
 
 function configurePbr(root: THREE.Object3D): { meshCount: number; triangleCount: number } {
@@ -157,10 +277,11 @@ export async function loadCinconViewModelV2(
   if (!materials.some((material) => Boolean(material.normalMap))) {
     throw new Error('Viewmodel is missing a tangent-space normal map.');
   }
-  if (!materials.some((material) => Boolean(material.roughnessMap))) {
-    throw new Error('Viewmodel is missing PBR roughness information.');
+  if (!materials.some((material) => Boolean(material.roughnessMap || material.metalnessMap))) {
+    throw new Error('Viewmodel is missing a PBR roughness or packed metallic-roughness map.');
   }
 
+  const crop = cropCinconViewModelToUpperBody(root);
   const rig = resolveRig(root);
   const quality = configurePbr(root);
   if (options.parent) options.parent.add(root);
@@ -184,6 +305,7 @@ export async function loadCinconViewModelV2(
     rig,
     meshCount: quality.meshCount,
     triangleCount: quality.triangleCount,
+    crop,
     dispose(): void {
       if (disposed) return;
       disposed = true;
