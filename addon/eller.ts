@@ -365,9 +365,14 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const up = right.clone().cross(forward).normalize();
       const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
       const tanH = tanV * camera.aspect;
+      const lookTarget = modelMode === 'v2'
+        // Raise the view target above the player's shoulders: hands and forearms
+        // enter from the lower foreground and leave the opponent's face unobstructed.
+        ? armsCenter.clone().addScaledVector(up, Math.max(0.28, Math.min(0.36, armsSize.y * 0.65)))
+        : armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
       let requiredDistance = 0;
       for (const corner of corners) {
-        const relative = corner.clone().sub(armsCenter);
+        const relative = corner.clone().sub(lookTarget);
         const depth = relative.dot(forward);
         requiredDistance = Math.max(
           requiredDistance,
@@ -375,11 +380,6 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
           Math.abs(relative.dot(up)) / tanV - depth
         );
       }
-      const lookTarget = modelMode === 'v2'
-        // Raise the view target above the player's shoulders: the hands and forearms
-        // then sit in the lower foreground instead of floating over the opponent's face.
-        ? armsCenter.clone().addScaledVector(up, Math.max(0.28, Math.min(0.36, armsSize.y * 0.65)))
-        : armsCenter.clone().addScaledVector(up, Math.min(0.20, armsSize.y * 0.18));
       const cameraDistance = Math.max(modelMode === 'v2' ? 0.72 : 1.9, requiredDistance * (modelMode === 'v2' ? 1.10 : 1.18) + (modelMode === 'v2' ? 0.06 : 0.12));
       camera.position.copy(lookTarget).addScaledVector(forward, -cameraDistance);
       camera.lookAt(lookTarget);

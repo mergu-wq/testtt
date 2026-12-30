@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const upstream = path.resolve(process.argv[2] || 'upstream');
 const runtimePath = path.join(upstream, 'src/cincon/viewmodel/rig.ts');
-const [{ cropCinconViewModelToUpperBody }, THREE] = await Promise.all([
+const [{ cropCinconViewModelToArms }, THREE] = await Promise.all([
   import(pathToFileURL(runtimePath).href),
   import(pathToFileURL(path.join(upstream, 'node_modules/three/build/three.module.js')).href)
 ]);
