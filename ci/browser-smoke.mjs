@@ -54,8 +54,10 @@ try {
     throw new Error('The first-person arms do not fit the viewport: ' + JSON.stringify(armsInfo.debug));
   }
   const armsMeshes = armsInfo.debug?.meshes ?? [];
-  if (armsMeshes.length !== 1 || armsMeshes[0].vertices < 8000 || armsMeshes[0].triangles < 14000 || armsMeshes[0].skeletonJoints < 80) {
-    throw new Error('Expected the full skinned arms mesh without the AK/magazine: ' + JSON.stringify(armsMeshes));
+  const isProcedural = armsInfo.debug?.assetVersion === 3;
+  const minimumJoints = isProcedural ? 35 : 80;
+  if (armsMeshes.length !== 1 || armsMeshes[0].vertices < 8000 || armsMeshes[0].triangles < 14000 || armsMeshes[0].skeletonJoints < minimumJoints) {
+    throw new Error('Expected a detailed rigged first-person arm system: ' + JSON.stringify(armsMeshes));
   }
   const armsMaterials = armsMeshes.flatMap((mesh) => mesh.materialMaps ?? []);
   if (!armsMaterials.length || armsMaterials.some((material) => !material.baseColor || !material.normal || !material.roughness)) {

@@ -1,6 +1,10 @@
 # Cincon photorealistic first-person viewmodel v2
 
-This folder defines the replacement asset contract. The runtime now selects V2 automatically when a validated model is staged at its runtime URL; the currently working arms overlay remains the fallback.
+This folder defines the replacement asset contract. The runtime prefers a validated V2 model when one is staged. Until then, it builds a code-generated anatomical arm and hand rig in the browser; the older imported arm mesh is retained only as a final fallback.
+
+## Code-generated anatomy (current no-asset path)
+
+`procedural.ts` creates the forearms, upper arms, bare hands, separate finger joints, fingernails, tendon relief, charcoal cotton sleeves and procedural skin/fabric PBR textures entirely in TypeScript/Three.js. The same boxer IK and motion-capture controller drives the generated bones. This is a first procedural pass intended for browser review and iterative anatomy refinement; it is not described as finished photorealism until its rendered appearance is inspected.
 
 ## Why v2 is a separate asset
 
@@ -58,6 +62,6 @@ The runtime integration is now implemented. When `/cincon-viewmodel/model.glb` i
 
 ## Guardrails
 
-- The V2 runtime is activated only when the GLB is actually staged at the same-origin runtime URL; absent or rejected assets leave the legacy overlay active.
+- The V2 runtime is activated only when the GLB is actually staged at the same-origin runtime URL. Otherwise the code-generated anatomy is used; the legacy imported overlay is a final fallback only if the procedural builder fails.
 - The current military FPS arms asset stays as a temporary fallback; do not rename it or report it as photorealistic skin/shirt.
 - The V2 GLB is staged only when `addon/viewmodel/assets/model.glb` exists in the repository.

@@ -44,6 +44,8 @@ const viewmodelRuntimeDir = path.join(root, 'src/cincon/viewmodel');
 await fs.mkdir(viewmodelRuntimeDir, { recursive: true });
 const viewmodelRuntime = await fs.readFile(path.join('addon/viewmodel', 'rig.ts'), 'utf8');
 await fs.writeFile(path.join(viewmodelRuntimeDir, 'rig.ts'), viewmodelRuntime, 'utf8');
+const proceduralRuntime = await fs.readFile(path.join('addon/viewmodel', 'procedural.ts'), 'utf8');
+await fs.writeFile(path.join(viewmodelRuntimeDir, 'procedural.ts'), proceduralRuntime, 'utf8');
 
 // The generated asset is versioned locally in our repo; never hotlink a model CDN at runtime.
 const viewmodelAssetSource = path.join('addon/viewmodel/assets', 'model.glb');

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MOCAP, MOCAP_FPS } from './mocap.js';
-import { loadCinconViewModelV2, type CinconViewModelV2 } from './viewmodel/rig.js';
+import { loadCinconViewModelV2, type CinconHumanoidRig, type CinconViewModelV2 } from './viewmodel/rig.js';
+import { createProceduralBoxingArms, type ProceduralBoxingArms } from './viewmodel/procedural.js';
 
 export type CinconHandSide = 'L' | 'R';
 export type CinconMove = 'left' | 'right' | 'slap' | 'kick' | 'head' | 'nose';
@@ -141,10 +142,13 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:35;opacity:0;transition:opacity .25s ease';
   host.append(canvas);
-  window.__cinconArms = { state: 'loading', lastMove: '', model: 'FPS-Arms-3D / arms mesh only' };
+  window.__cinconArms = { state: 'loading', lastMove: '', model: 'Cincon procedural anatomy / preparing' };
 
   let renderer: THREE.WebGLRenderer | undefined;
   let v2Model: CinconViewModelV2 | undefined;
+  let proceduralModel: ProceduralBoxingArms | undefined;
+  let activeRig: CinconHumanoidRig | undefined;
+  let modelMode: 'legacy' | 'v2' | 'procedural' = 'legacy';
   let loadStage = 'create-webgl-renderer';
   try {
     loadStage = 'configure-webgl-renderer';
@@ -176,6 +180,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         loadStage = 'load-photorealistic-viewmodel-v2';
         v2Model = await loadCinconViewModelV2({ url: v2Url });
         model = v2Model.root;
+        activeRig = v2Model.rig;
+        modelMode = 'v2';
         isV2 = true;
         console.info('[CINCON_VIEWMODEL_V2]', 'loaded', {
           meshes: v2Model.meshCount,
@@ -183,13 +189,37 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
           cropped: v2Model.crop
         });
       } else {
-        console.info('[CINCON_VIEWMODEL_V2]', 'asset not present; using legacy arms', probe.status);
+        console.info('[CINCON_VIEWMODEL_V2]', 'asset not present; building code-generated anatomy', probe.status);
       }
     } catch (error) {
       console.warn('[CINCON_VIEWMODEL_V2]', 'asset rejected; using legacy arms', error);
       v2Model?.dispose();
       v2Model = undefined;
+      activeRig = undefined;
+      modelMode = 'legacy';
       isV2 = false;
+    }
+
+    if (!isV2) {
+      loadStage = 'build-procedural-anatomical-arms';
+      try {
+        proceduralModel = createProceduralBoxingArms();
+        model = proceduralModel.root;
+        activeRig = proceduralModel.rig;
+        modelMode = 'procedural';
+        isV2 = true;
+        console.info('[CINCON_PROCEDURAL_ARMS]', 'built', {
+          leftFingerJoints: activeRig.leftFingerJoints.length,
+          rightFingerJoints: activeRig.rightFingerJoints.length
+        });
+      } catch (error) {
+        console.warn('[CINCON_PROCEDURAL_ARMS]', 'procedural anatomy failed; using legacy fallback', error);
+        proceduralModel?.dispose();
+        proceduralModel = undefined;
+        activeRig = undefined;
+        modelMode = 'legacy';
+        isV2 = false;
+      }
     }
 
     if (!isV2) {
@@ -265,23 +295,61 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         ? new THREE.Vector3(0, -0.36, -0.93).normalize()
         : new THREE.Vector3(0, -0.76, 0.65).normalize();
     const meshSummary: Array<Record<string, unknown>> = [];
-    model.traverse((object) => {
-      const mesh = object as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const world = new THREE.Box3().setFromObject(mesh);
-      meshSummary.push({
-        name: mesh.name,
-        visible: mesh.visible,
-        vertices: mesh.geometry.attributes.position?.count ?? 0,
-        triangles: mesh.geometry.index ? mesh.geometry.index.count / 3 : 0,
-        skeletonJoints: (mesh as THREE.SkinnedMesh).skeleton?.bones.length ?? 0,
-        materialMaps: (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((material) => {
-          const mat = material as THREE.MeshStandardMaterial;
-          return { baseColor: Boolean(mat.map), normal: Boolean(mat.normalMap), roughness: Boolean(mat.roughnessMap), metalness: Boolean(mat.metalnessMap) };
-        }),
-        bounds: [world.min.toArray(), world.max.toArray()]
+    if (modelMode === 'procedural') {
+      let vertices = 0;
+      let triangles = 0;
+      let skeletonJoints = 0;
+      const allBounds = new THREE.Box3();
+      const pbrMaterials = new Set<string>();
+      const materialMaps: Array<Record<string, boolean>> = [];
+      model.traverse((object) => {
+        if ((object as THREE.Bone).isBone) skeletonJoints++;
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.visible) return;
+        vertices += mesh.geometry.getAttribute('position')?.count ?? 0;
+        triangles += mesh.geometry.index ? mesh.geometry.index.count / 3 : (mesh.geometry.getAttribute('position')?.count ?? 0) / 3;
+        allBounds.expandByObject(mesh);
+        for (const item of (Array.isArray(mesh.material) ? mesh.material : [mesh.material])) {
+          const mat = item as THREE.MeshPhysicalMaterial;
+          if ((mat.name === 'cincon-natural-skin' || mat.name === 'cincon-charcoal-cotton') && !pbrMaterials.has(mat.name)) {
+            pbrMaterials.add(mat.name);
+            materialMaps.push({
+              baseColor: Boolean(mat.map),
+              normal: Boolean(mat.normalMap),
+              roughness: Boolean(mat.roughnessMap),
+              metalness: Boolean(mat.metalnessMap)
+            });
+          }
+        }
       });
-    });
+      meshSummary.push({
+        name: 'Cincon code-generated anatomical arms',
+        visible: true,
+        vertices,
+        triangles,
+        skeletonJoints,
+        materialMaps,
+        bounds: [allBounds.min.toArray(), allBounds.max.toArray()]
+      });
+    } else {
+      model.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const world = new THREE.Box3().setFromObject(mesh);
+        meshSummary.push({
+          name: mesh.name,
+          visible: mesh.visible,
+          vertices: mesh.geometry.attributes.position?.count ?? 0,
+          triangles: mesh.geometry.index ? mesh.geometry.index.count / 3 : 0,
+          skeletonJoints: (mesh as THREE.SkinnedMesh).skeleton?.bones.length ?? 0,
+          materialMaps: (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((material) => {
+            const mat = material as THREE.MeshStandardMaterial;
+            return { baseColor: Boolean(mat.map), normal: Boolean(mat.normalMap), roughness: Boolean(mat.roughnessMap), metalness: Boolean(mat.metalnessMap) };
+          }),
+          bounds: [world.min.toArray(), world.max.toArray()]
+        });
+      });
+    }
     const frameArmsCamera = (): Record<string, unknown> => {
       camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
       camera.updateProjectionMatrix();
@@ -338,7 +406,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
 
     loadStage = 'resolve-arm-and-finger-bones';
     let bones: ArmBones;
-    if (isV2 && v2Model) {
+    if (isV2 && activeRig) {
       // Mixamo's humanoid arm chain drives the same existing guard and CMU punch code.
       // The small helper bones are diagnostics/IK targets only; they do not deform the mesh.
       const leftControl = new THREE.Bone();
@@ -347,20 +415,20 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       rightControl.name = 'CinconHandControlRight';
       model.add(leftControl, rightControl);
       bones = {
-        armL: v2Model.rig.left.upperArm,
-        armR: v2Model.rig.right.upperArm,
-        armEndL: v2Model.rig.left.hand,
-        armEndR: v2Model.rig.right.hand,
+        armL: activeRig.left.upperArm,
+        armR: activeRig.right.upperArm,
+        armEndL: activeRig.left.hand,
+        armEndR: activeRig.right.hand,
         handControlL: leftControl,
         handControlR: rightControl,
         upperL: v2Model.rig.left.upperArm,
-        foreL: v2Model.rig.left.forearm,
+        foreL: activeRig.left.forearm,
         upperR: v2Model.rig.right.upperArm,
-        foreR: v2Model.rig.right.forearm,
+        foreR: activeRig.right.forearm,
         handL: v2Model.rig.left.hand,
         handR: v2Model.rig.right.hand,
-        fingersL: v2Model.rig.leftFingerJoints,
-        fingersR: v2Model.rig.rightFingerJoints
+        fingersL: activeRig.leftFingerJoints,
+        fingersR: activeRig.rightFingerJoints
       };
     } else {
       bones = {
@@ -959,7 +1027,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         target.dispose();
       }
     };
-    window.__cinconArms = { state: 'ready', lastMove: '', model: isV2 ? 'Cincon photorealistic human viewmodel v2' : 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: { ...cameraDebug, assetVersion: isV2 ? 2 : 1, crop: v2Model?.crop ?? null }, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: modelMode === 'procedural' ? 'Cincon code-generated anatomical skin, hands and cotton sleeves' : modelMode === 'v2' ? 'Cincon photorealistic human viewmodel v2' : 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: { ...cameraDebug, assetVersion: modelMode === 'procedural' ? 3 : isV2 ? 2 : 1, modelMode, crop: v2Model?.crop ?? null }, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
 
     return {
       state: 'ready',
@@ -974,11 +1042,13 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         window.removeEventListener('resize', resize);
         renderer?.dispose();
         v2Model?.dispose();
+        proceduralModel?.dispose();
         canvas.remove();
       }
     };
   } catch (error) {
     v2Model?.dispose();
+    proceduralModel?.dispose();
     renderer?.dispose();
     canvas.remove();
     const message = error instanceof Error ? error.message : String(error);

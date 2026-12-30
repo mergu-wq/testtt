@@ -34,6 +34,8 @@ jobs:
         run: npm ci --prefix upstream
       - name: Verify first-person upper-body crop
         run: node --experimental-strip-types ci/test-viewmodel-crop.mjs upstream
+      - name: Verify code-generated anatomy and finger rig
+        run: node --experimental-strip-types ci/test-procedural-viewmodel.mjs upstream
       - name: TypeScript check
         run: npm run typecheck --prefix upstream
       - name: Build original Nobody plus Cincon
