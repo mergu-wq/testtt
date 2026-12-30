@@ -23,8 +23,8 @@ meshOut(meshes[0],'Native shirt',null,null,null);
 function segdist(p,a,c){let d=c.map((v,i)=>v-a[i]),q=p.map((v,i)=>v-a[i]),t=Math.max(0,Math.min(1,q.reduce((s,v,i)=>s+v*d[i],0)/(d.reduce((s,v)=>s+v*v,0)||1)));return Math.hypot(...p.map((v,i)=>v-a[i]-t*d[i]));}
 function rigFor(side){let s=side===0?1:-1,arr=[];function push(name,parent,pos){arr.push({name,parent,pos});return arr.length-1;}
 const prefix=side?'Right':'Left';push(prefix+'Root',-1,[0,0,0]);push(prefix+'Shoulder',0,[s*.185,-.17,-.035]);push(prefix+'Arm',1,[s*.218,-.35,-.025]);push(prefix+'Elbow',2,[s*.232,-.515,-.02]);push(prefix+'ForeArm',3,[s*.25,-.68,.005]);push(prefix+'Wrist',4,[s*.258,-.78,.03]);push(prefix+'Hand',5,[s*.258,-.835,.03]);
-const z=[-.031,-.0105,.0105,.032,.055],drop=[.888,.897,.899,.895,.87],len=[.075,.088,.094,.087,.07];
-for(let f=0;f<5;f++){let par=6,n=f===4?3:4;for(let k=1;k<=n;k++){let t=k/n;par=push((side?'Right':'Left')+'Hand'+['Index','Middle','Ring','Little','Thumb'][f]+k,par,[s*(.258+(f===4?-.025*t:0)),-drop[f]-len[f]*t,z[f]+(f===4?.018*t:0)]);}}
+const z=[-.031,-.0105,.0105,.032,.055],xmm=[-3,1,3,2,-7],drop=[.888,.897,.899,.895,.045],len=[.075,.088,.094,.087,.058],sway=.125;
+for(let f=0;f<5;f++){let par=6,n=f===4?3:4;for(let k=1;k<=n;k++){let t=k/n,d=drop[f]+len[f]*t;let yy=f===4?-.78-d: -.78-d;let zz=.038+z[f]+(f===4?.018*t:0)+sway*d;let xx=.261+xmm[f]*.001+(f===4?-.036*t:0)+.035*d;par=push((side?'Right':'Left')+'Hand'+['Index','Middle','Ring','Little','Thumb'][f]+k,par,[s*xx,yy,zz]);}}
 return arr;}
 for(let side=0;side<2;side++){let r=rigFor(side),jn=[];
 for(let i=0;i<r.length;i++){let x=r[i],local=x.parent<0?x.pos:x.pos.map((v,k)=>v-r[x.parent].pos[k]);let ni=nodes.push({name:x.name,translation:local})-1;jn.push(ni);if(x.parent>=0){nodes[jn[x.parent]].children??=[];nodes[jn[x.parent]].children.push(ni);}}
