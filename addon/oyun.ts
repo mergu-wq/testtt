@@ -42,6 +42,7 @@ const STYLE = [
   '#cg-panel button{min-height:54px;border:1px solid #c6a04d88;border-radius:7px;background:#302126;color:#fff1d3;font:700 12px system-ui;cursor:pointer;position:relative}',
   '#cg-panel button:hover{border-color:#edcf7b;background:#562535}',
   '#cg-panel button:active{transform:translateY(2px)}',
+  '#cg-panel button:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.45)}',
   '#cg-panel button .cg-icon{display:block;font-size:21px}',
   '#cg-status{margin:9px 2px 1px;text-align:center;font-size:10px;color:#d2c3a8;min-height:28px;overflow-wrap:anywhere;max-height:68px;overflow:auto}',
   '#cg-status.ready{color:#efd37d}#cg-status.error{color:#ff9a9a}',
@@ -76,7 +77,6 @@ function mount(api: NobodyApi): void {
   let hands: HandsController | null = null;
   let handsLoading = false;
   const armsDebug = new URLSearchParams(location.search).get('armsDebug') === '1';
-  let pendingHit: { move: HitId; side: Side; onImpact: () => void } | null = null;
   let handsFailed = false;
   const countEl = root.querySelector('#cg-count') as HTMLSpanElement;
   const hitFx = root.querySelector('#cg-hitfx') as HTMLDivElement;
@@ -85,6 +85,12 @@ function mount(api: NobodyApi): void {
   let nextSide: Side = 'L';
   let busy = false;
   let ready = false;
+  const syncButtons = (): void => {
+    for (const button of Array.from(buttons.querySelectorAll('button'))) {
+      button.disabled = !ready || !hands || busy;
+      button.setAttribute('aria-disabled', button.disabled ? 'true' : 'false');
+    }
+  };
   const loadHands = async (): Promise<void> => {
     if (handsLoading || hands) return;
     handsLoading = true;
@@ -92,27 +98,39 @@ function mount(api: NobodyApi): void {
       const controller = await cinconEllerKur(root);
       hands = controller;
       if (armsDebug && window.__cinconArms) window.__cinconArms.hitTest = (move, side, onImpact) => controller.hit(move, side, onImpact);
-      controller.visible(armsDebug || api.durum.evre === 'isik');
-      if (pendingHit) {
-        const queued = pendingHit;
-        pendingHit = null;
-        controller.hit(queued.move, queued.side, queued.onImpact);
-      }
-      if (ready) { status.textContent = 'OYUN HAZIR · 3D ELLER HAZIR'; status.className = 'ready'; }
+      // Load the FPS hands before the user can hit. Keep them hidden until the game
+      // is ready, then reveal the actual WebGL canvas (not just the emoji hit effect).
+      controller.visible(ready || armsDebug);
+      if (ready) { status.textContent = 'OYUN HAZIR · 3D ELLER GÖRÜNÜR'; status.className = 'ready'; }
+      syncButtons();
     } catch (error) {
       handsFailed = true;
-      const queued = pendingHit;
-      pendingHit = null;
-      queued?.onImpact();
       const detail = error instanceof Error ? error.message : String(error);
-      status.textContent = '3D el modeli yüklenemedi; vuruşlar çalışıyor.';
+      status.textContent = '3D ELLER YÜKLENEMEDİ · VURUŞLAR DURDURULDU';
       status.title = detail;
+      status.className = 'error';
       console.error('[CINCON_ARMS_LOAD]', error);
+      syncButtons();
+    } finally {
+      handsLoading = false;
     }
   };
 
   const doHit = async (hit: Hit): Promise<void> => {
     if (!ready || busy) return;
+    // Never send a face-only hit and show only an emoji when the visible fist rig
+    // is missing. This was the misleading fallback users experienced.
+    if (!hands) {
+      status.textContent = handsLoading
+        ? '3D ELLER YÜKLENİYOR · LÜTFEN BEKLE'
+        : handsFailed
+          ? '3D ELLER HAZIR DEĞİL · SALDIRI DEVRE DIŞI'
+          : '3D ELLER BAŞLATILIYOR';
+      status.className = handsFailed ? 'error' : 'ready';
+      if (!handsLoading && !handsFailed) void loadHands();
+      return;
+    }
+    hands.visible(true);
     busy = true;
     const side = hit.side === 'alternate' ? nextSide : hit.side;
     if (hit.side === 'alternate') nextSide = nextSide === 'L' ? 'R' : 'L';
@@ -126,18 +144,9 @@ function mount(api: NobodyApi): void {
           if (fallbackTimer) window.clearTimeout(fallbackTimer);
           void api.cagri('cinconDarbe', hit.region, side, hit.force).then(() => resolve(), reject);
         };
-        if (hands) {
-          hands.hit(hit.id, side, sendFaceHit);
-        } else if (handsLoading && !handsFailed) {
-          pendingHit = { move: hit.id, side, onImpact: sendFaceHit };
-          // If the texture/model request stalls, keep gameplay responsive instead of hanging the hit.
-          fallbackTimer = window.setTimeout(() => {
-            if (pendingHit?.onImpact === sendFaceHit) pendingHit = null;
-            sendFaceHit();
-          }, 2200);
-        } else {
-          sendFaceHit();
-        }
+        // The 3D movement is the authoritative attack. The face reaction is sent
+        // only at its authored impact timestamp; never replace a missing fist by emoji.
+        hands!.hit(hit.id, side, sendFaceHit);
       });
       count += 1;
       countEl.textContent = String(count);
@@ -153,6 +162,7 @@ function mount(api: NobodyApi): void {
       console.error('Cincon hit failed:', error);
     } finally {
       busy = false;
+      syncButtons();
     }
   };
 
@@ -183,18 +193,30 @@ function mount(api: NobodyApi): void {
       ready = true;
       void loadHands();
       hands?.visible(true);
-      status.textContent = hands ? 'OYUN HAZIR · 3D ELLER HAZIR' : 'OYUN HAZIR · 3D ELLER YÜKLENİYOR';
-      status.className = 'ready';
+      if (hands) {
+        status.textContent = 'OYUN HAZIR · 3D ELLER GÖRÜNÜR';
+        status.className = 'ready';
+      } else if (handsFailed) {
+        status.textContent = '3D ELLER YÜKLENEMEDİ · VURUŞLAR DURDURULDU';
+        status.className = 'error';
+      } else {
+        status.textContent = 'OYUN HAZIR · 3D ELLER YÜKLENİYOR';
+        status.className = 'ready';
+      }
+      syncButtons();
     } else if (['bozuldu', 'acilmadi', 'yok', 'kapali', 'guvensiz'].includes(phase)) {
       ready = false;
       hands?.visible(armsDebug);
+      syncButtons();
       const detail = document.documentElement.dataset.cinconGpuError;
       status.textContent = detail ? ('GPU: ' + detail.slice(0, 115)) : 'WebGPU yüzü başlatılamadı. Chrome / Edge ve donanım hızlandırmayı kontrol et.';
       status.title = detail || 'WebGPU yüzü başlatılamadı';
       status.className = 'error';
     }
   };
-  if (armsDebug) void loadHands();
+  // Preload the arms mesh as soon as the game overlay mounts. It will remain
+  // transparent until the face/game scene reaches the playable phase.
+  void loadHands();
   check();
   window.setInterval(check, 300);
 }
