@@ -74,7 +74,7 @@ if (gltf) {
   const license = await fs.readFile(path.join(assetRoot, 'LICENSE.txt'), 'utf8').catch(() => '');
   const attribution = await fs.readFile(path.join(assetRoot, 'ATTRIBUTION.txt'), 'utf8').catch(() => '');
   if (!license.includes('MIT License')) errors.push('The FPS-Arms-3D MIT notice is missing.');
-  if (!attribution.includes('CC-BY-4.0') || !attribution.includes('Cransh') || !attribution.includes('DJMaesen')) {
+  if (!attribution.includes('CC BY 4.0') || !attribution.includes('Cransh') || !attribution.includes('DJMaesen')) {
     errors.push('The original Sketchfab CC BY 4.0 attribution is incomplete.');
   }
   const report = [
