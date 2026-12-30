@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   build-and-test:
+    needs: native-source-export
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -28,6 +29,13 @@ jobs:
           node-version: 22.16.0
           cache: npm
           cache-dependency-path: upstream/package-lock.json
+      - name: Download native-source skinned GLB
+        uses: actions/download-artifact@v7
+        with:
+          name: cincon-native-viewmodel-glb
+          path: addon/viewmodel/assets
+      - name: Verify downloaded native GLB
+        run: node ci/validate-native-glb.mjs addon/viewmodel/assets/model.glb
       - name: Apply Cincon addon
         run: node ci/apply-addon.mjs
       - name: Install original project dependencies
@@ -101,10 +109,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: cincon-native-viewmodel-glb
-          path: |
-            upstream/out/CinconViewModel.nobody
-            upstream/public/cincon-viewmodel/model.glb
-            native-viewmodel-export-validation.txt
-            native-viewmodel-glb-validation.txt
+          path: upstream/public/cincon-viewmodel/model.glb
           if-no-files-found: error
           retention-days: 14
