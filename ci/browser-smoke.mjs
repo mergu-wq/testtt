@@ -281,7 +281,7 @@ try {
       animationState: window.__cinconArms?.animationState ?? 'unknown',
       renderFrames: window.__cinconArms?.renderFrames ?? 0,
       opacity: document.querySelector('#cincon-arms-canvas') instanceof HTMLCanvasElement
-        ? getComputedStyle(document.querySelector('#cincon-arms-canvas')!).opacity
+        ? getComputedStyle(document.querySelector('#cincon-arms-canvas')).opacity
         : 'missing'
     }));
     if (!uiHitState.game?.handsReady || uiHitState.game.canvasOpacity !== '1' || uiHitState.opacity !== '1'
