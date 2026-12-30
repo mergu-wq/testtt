@@ -774,8 +774,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const boxerGuard: BoxerGuardArm[] = [
       // Lead fist is slightly wider/lower; rear fist stays close to the cheek.
       // The source right arm has a shorter forward reach, so its guard is tucked in.
-      makeGuardArm(bones.upperL, bones.foreL, bones.armEndL, bones.handControlL, bones.handL, -0.26, -0.24, -1),
-      makeGuardArm(bones.upperR, bones.foreR, bones.armEndR, bones.handControlR, bones.handR, 0.30, -0.23, 1)
+      makeGuardArm(bones.upperL, bones.foreL, bones.armEndL, bones.handControlL, bones.handL, -0.17, -0.18, -1),
+      makeGuardArm(bones.upperR, bones.foreR, bones.armEndR, bones.handControlR, bones.handR, 0.17, -0.18, 1)
     ];
     const syncBoxerHandsToForearms = (): void => {
       model.updateMatrixWorld(true);

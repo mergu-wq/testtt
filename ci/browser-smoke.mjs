@@ -13,6 +13,20 @@ const server = spawn(process.execPath, [path.join(upstream, 'node_modules/vite/b
 let browser;
 let page;
 let report = '';
+  const captureCdpScreenshot = async (filePath) => {
+    if (!page) throw new Error('Browser page is not initialized.');
+    const session = await page.context().newCDPSession(page);
+    try {
+      const result = await session.send('Page.captureScreenshot', {
+        format: 'png',
+        fromSurface: true,
+        captureBeyondViewport: false
+      });
+      await fs.writeFile(filePath, Buffer.from(result.data, 'base64'));
+    } finally {
+      await session.detach();
+    }
+  };
 
 try {
   let readyServer = false;
@@ -33,19 +47,6 @@ try {
   page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const pageErrors = [];
   const diagnostics = [];
-  const captureCdpScreenshot = async (filePath) => {
-    const session = await page.context().newCDPSession(page);
-    try {
-      const result = await session.send('Page.captureScreenshot', {
-        format: 'png',
-        fromSurface: true,
-        captureBeyondViewport: false
-      });
-      await fs.writeFile(filePath, Buffer.from(result.data, 'base64'));
-    } finally {
-      await session.detach();
-    }
-  };
   const workerContexts = [];
   page.on('pageerror', (error) => pageErrors.push(String(error)));
   page.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warning') diagnostics.push('page ' + message.type() + ': ' + message.text()); });
@@ -203,6 +204,9 @@ try {
     guardState.rightElbow[0] > 0.01 &&
     guardState.leftElbow[0] < guardState.rightElbow[0] - 0.04 &&
     guardState.leftShoulder[1] < -0.25 && guardState.rightShoulder[1] < -0.25 &&
+    guardState.left[0] > guardState.leftShoulder[0] &&
+    guardState.right[0] < guardState.rightShoulder[0] &&
+    guardState.left[0] < -0.10 && guardState.right[0] > 0.10 &&
     guardState.leftElbow[1] < guardState.left[1] - 0.08 &&
     guardState.rightElbow[1] < guardState.right[1] - 0.08;
   const naturalElbows = [guardState.leftElbowAngle, guardState.rightElbowAngle]
