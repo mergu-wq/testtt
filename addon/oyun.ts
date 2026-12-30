@@ -37,7 +37,7 @@ const HITS: Hit[] = [
 const STYLE = [
   '#cincon-game{position:fixed;inset:0;z-index:50;pointer-events:none;color:#f6e7c2;font-family:system-ui,sans-serif;text-shadow:0 1px 2px #000}',
   '#cincon-game *{box-sizing:border-box}',
-  '#cg-panel{position:absolute;z-index:60;right:clamp(24px,2.5vw,44px);top:calc(50% + 55px);transform:translateY(-50%);width:min(220px,calc(100vw - 48px));max-height:calc(100vh - 24px);overflow-y:auto;padding:12px;border:1px solid #d0ab5b;border-top:3px solid #b5122b;border-radius:10px;background:#171115ee;pointer-events:auto}',
+  '#cg-panel{position:absolute;z-index:60;left:auto;right:clamp(40px,3.5vw,64px);top:calc(50% + 52px);bottom:auto;transform:translateY(-50%);box-sizing:border-box;width:min(210px,calc(100vw - 88px));max-width:calc(100vw - 88px);max-height:calc(100vh - 24px);overflow-y:auto;padding:11px;border:1px solid #d0ab5b;border-top:3px solid #b5122b;border-radius:10px;background:#171115ee;pointer-events:auto}',
   '#cg-buttons{display:grid;grid-template-columns:1fr 1fr;gap:7px}',
   '#cg-panel button{min-height:54px;border:1px solid #c6a04d88;border-radius:7px;background:#302126;color:#fff1d3;font:700 12px system-ui;cursor:pointer;position:relative}',
   '#cg-panel button:hover{border-color:#edcf7b;background:#562535}',

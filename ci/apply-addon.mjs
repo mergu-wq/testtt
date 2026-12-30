@@ -19,19 +19,26 @@ const armsLicense = await fs.readFile('licenses/FPS-Arms-3D-MIT.txt');
 await fs.writeFile(path.join(armsPublic, 'LICENSE.txt'), armsLicense);
 const armsAttribution = await fs.readFile('licenses/FPS-Arms-CC-BY-4.0-ATTRIBUTION.txt');
 await fs.writeFile(path.join(armsPublic, 'ATTRIBUTION.txt'), armsAttribution);
-const armsSource = 'https://raw.githubusercontent.com/Ayush-Mohanty/FPS-Arms-3D/main/Models/fps_ak-74m_animations/';
-for (const item of [
-  ['scene.gltf', 'scene.gltf'],
-  ['scene.bin', 'scene.bin'],
-  ['textures/arms_baseColor.png', 'textures/arms_baseColor.png'],
-  ['textures/arms_metallicRoughness.png', 'textures/arms_metallicRoughness.png'],
-  ['textures/arms_normal.png', 'textures/arms_normal.png']
-]) {
-  const response = await fetch(armsSource + item[0], { redirect: 'follow' });
-  if (!response.ok) throw new Error('Could not stage FPS arms asset ' + item[0] + ': HTTP ' + response.status);
+const armsSourceCommit = 'c80a452e680c5a27c9e936176eb17e446869529a';
+const armsSource = 'https://raw.githubusercontent.com/Ayush-Mohanty/FPS-Arms-3D/' + armsSourceCommit + '/Models/fps_ak-74m_animations/';
+const armsFiles = [
+  ['scene.gltf', 'scene.gltf', 1207155, '581ad1b3102a186da511ffa2d6fe92ab72ebd669'],
+  ['scene.bin', 'scene.bin', 7651736, '73c4f3b5a53f7fa1eac2175a2e88d1488255e39a'],
+  ['textures/arms_baseColor.png', 'textures/arms_baseColor.png', 26292389, 'f011d102f1d673b1c65c7d72cb85297212050d05'],
+  ['textures/arms_metallicRoughness.png', 'textures/arms_metallicRoughness.png', 8241968, 'e3d405a2d3af6c2af4e475c400fb669f36be8166'],
+  ['textures/arms_normal.png', 'textures/arms_normal.png', 25669340, 'ab0d04619c5ee1043244368dd0fdfacb2c81c590']
+];
+for (const [sourcePath, targetPath, expectedBytes, expectedGitBlob] of armsFiles) {
+  const response = await fetch(armsSource + sourcePath, { redirect: 'follow' });
+  if (!response.ok) throw new Error('Could not stage pinned FPS arms asset ' + sourcePath + ': HTTP ' + response.status);
   const bytes = Buffer.from(await response.arrayBuffer());
-  await fs.writeFile(path.join(armsPublic, item[1]), bytes);
-  console.log('Staged first-person arms asset: ' + item[1] + ' (' + bytes.length + ' bytes)');
+  if (bytes.length !== expectedBytes) throw new Error('FPS arms size mismatch for ' + sourcePath + ': expected ' + expectedBytes + ', got ' + bytes.length);
+  const gitBlob = createHash('sha1')
+    .update(Buffer.concat([Buffer.from('blob ' + bytes.length + '\0'), bytes]))
+    .digest('hex');
+  if (gitBlob !== expectedGitBlob) throw new Error('FPS arms Git blob SHA mismatch for ' + sourcePath + ': ' + gitBlob);
+  await fs.writeFile(path.join(armsPublic, targetPath), bytes);
+  console.log('Staged pinned FPS arms asset: ' + targetPath + ' (' + bytes.length + ' bytes, SHA verified)');
 }
 
 for (const asset of ['eller.ts', 'mocap.ts']) {

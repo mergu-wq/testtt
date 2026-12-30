@@ -47,6 +47,16 @@ try {
   await page.waitForSelector('#cg-panel', { polling: 100, timeout: 30000 });
   const buttonCount = await page.locator('#cg-buttons button').count();
   if (buttonCount !== 6) throw new Error('Expected six action buttons; found ' + buttonCount + '.');
+  const panelLayout = await page.locator('#cg-panel').evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+      centerY: rect.top + rect.height / 2, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight };
+  });
+  if (panelLayout.left < 8 || panelLayout.right > panelLayout.viewportWidth - 16 ||
+      panelLayout.top < 8 || panelLayout.bottom > panelLayout.viewportHeight - 8 ||
+      panelLayout.centerY < panelLayout.viewportHeight / 2 + 18) {
+    throw new Error('The action panel is clipped or was not lowered: ' + JSON.stringify(panelLayout));
+  }
   await page.waitForFunction(() => window.__cinconArms?.state === 'ready' || window.__cinconArms?.state === 'failed', null, { polling: 100, timeout: 150000 });
   const armsInfo = await page.evaluate(() => window.__cinconArms || null);
   if (!armsInfo || armsInfo.state !== 'ready') throw new Error('First-person arms model failed to load: ' + JSON.stringify(armsInfo));
@@ -55,16 +65,21 @@ try {
   }
   const armsMeshes = armsInfo.debug?.meshes ?? [];
   const isProcedural = armsInfo.debug?.assetVersion === 3;
+  const isLegacyFpsArms = armsInfo.debug?.assetVersion === 1 && armsInfo.debug?.modelMode === 'legacy';
   const totalVertices = armsMeshes.reduce((sum, mesh) => sum + Number(mesh.vertices || 0), 0);
   const totalTriangles = armsMeshes.reduce((sum, mesh) => sum + Number(mesh.triangles || 0), 0);
   const skeletonJoints = Math.max(0, ...armsMeshes.map((mesh) => Number(mesh.skeletonJoints || 0)));
-  // The V2 GLB is intentionally split into two visible PBR meshes: exposed skin
-  // and the short-sleeve tee. The older procedural fallback is a merged mesh.
-  const geometryPass = isProcedural
-    ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 14000 && skeletonJoints >= 35
-    : armsMeshes.length === 2 && totalVertices >= 1450 && totalTriangles >= 2400 && skeletonJoints >= 80;
+  // The live model is one complete authored arms mesh, never fragments cropped from a full avatar.
+  const geometryPass = isLegacyFpsArms
+    ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 12000 && skeletonJoints >= 80
+    : isProcedural
+      ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 14000 && skeletonJoints >= 35
+      : armsMeshes.length === 2 && totalVertices >= 1450 && totalTriangles >= 2400 && skeletonJoints >= 80;
   if (!geometryPass) {
-    throw new Error('Expected a detailed, visible rigged first-person skin/shirt system: ' + JSON.stringify({ armsMeshes, totalVertices, totalTriangles, skeletonJoints }));
+    throw new Error('Expected the complete authored first-person arms pair with hands and a real rig: ' + JSON.stringify({ armsMeshes, totalVertices, totalTriangles, skeletonJoints, modelMode: armsInfo.debug?.modelMode }));
+  }
+  if (isLegacyFpsArms && !String(armsMeshes[0]?.name ?? '').toLowerCase().includes('arms')) {
+    throw new Error('The default game did not load the dedicated arms mesh: ' + JSON.stringify(armsMeshes));
   }
   if (armsInfo.debug?.modelMode === 'v2') {
     const visibleNames = new Set(armsMeshes.map((mesh) => mesh.name));
@@ -72,7 +87,7 @@ try {
     if (!visibleNames.has('Skin_tee') || !sleeveMesh ||
         armsMeshes.some((mesh) => !['Skin_tee', 'Top_tee'].includes(mesh.name)) ||
         sleeveMesh.triangles > 280) {
-      throw new Error('The first-person overlay must contain arm skin plus only weight-cropped sleeve caps; torso geometry is forbidden: ' + JSON.stringify(armsMeshes));
+      throw new Error('The experimental full-body viewmodel is not arms-only: ' + JSON.stringify(armsMeshes));
     }
   }
   const armsMaterials = armsMeshes.flatMap((mesh) => mesh.materialMaps ?? []);
@@ -502,6 +517,8 @@ try {
   report = [
     'UI_SMOKE=PASS',
     'BUTTONS=' + buttonCount,
+    'PANEL_LAYOUT=' + JSON.stringify(panelLayout),
+    'ACTIVE_ARMS_MODEL=' + (isLegacyFpsArms ? 'PURPOSE_BUILT_FPS_ARMS' : armsInfo.debug?.modelMode),
     'ARMS_MODEL=READY',
     'ARMS_MESH_QUALITY=' + JSON.stringify(armsMeshes.map(({ name, vertices, triangles, skeletonJoints, materialMaps }) => ({ name, vertices, triangles, skeletonJoints, materialMaps }))),
     'ARMS_DEBUG=' + JSON.stringify(armsInfo.debug || {}),

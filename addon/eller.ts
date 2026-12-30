@@ -174,58 +174,37 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     let model: THREE.Group = new THREE.Group();
     let isV2 = false;
     const v2Url = new URL('cincon-viewmodel/model.glb', window.location.href).href;
-    loadStage = 'probe-photorealistic-viewmodel-v2';
-    try {
-      const probe = await fetch(v2Url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
-      const probeType = (probe.headers.get('content-type') ?? '').toLowerCase();
-      const hasBinaryModel = probe.ok && !probeType.includes('text/html');
-      if (hasBinaryModel) {
-        loadStage = 'load-photorealistic-viewmodel-v2';
-        v2Model = await loadCinconViewModelV2({ url: v2Url });
-        model = v2Model.root;
-        activeRig = v2Model.rig;
-        modelMode = 'v2';
-        isV2 = true;
-        console.info('[CINCON_VIEWMODEL_V2]', 'loaded', {
-          meshes: v2Model.meshCount,
-          triangles: v2Model.triangleCount,
-          cropped: v2Model.crop
-        });
-      } else {
-        console.info('[CINCON_VIEWMODEL_V2]', 'asset not present; building code-generated anatomy', probe.status);
-      }
-    } catch (error) {
-      console.warn('[CINCON_VIEWMODEL_V2]', 'asset rejected; will try code-generated anatomy', error);
-      v2Model?.dispose();
-      v2Model = undefined;
-      activeRig = undefined;
-      modelMode = 'legacy';
-      isV2 = false;
-    }
-
-    if (!isV2) {
-      loadStage = 'build-procedural-anatomical-arms';
+    const experimentalFullBody = new URLSearchParams(window.location.search).get('viewmodel') === 'fullbody';
+    loadStage = 'select-dedicated-first-person-fps-arms';
+    if (experimentalFullBody) {
+      loadStage = 'probe-experimental-full-body-viewmodel';
       try {
-        proceduralModel = createProceduralBoxingArms();
-        model = proceduralModel.root;
-        activeRig = proceduralModel.rig;
-        modelMode = 'procedural';
-        pixelRatioCap = 1.25;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
-        renderer.setSize(window.innerWidth, window.innerHeight, false);
-        isV2 = true;
-        console.info('[CINCON_PROCEDURAL_ARMS]', 'built', {
-          leftFingerJoints: activeRig.leftFingerJoints.length,
-          rightFingerJoints: activeRig.rightFingerJoints.length
-        });
+        const probe = await fetch(v2Url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
+        const probeType = (probe.headers.get('content-type') ?? '').toLowerCase();
+        const hasBinaryModel = probe.ok && !probeType.includes('text/html');
+        if (hasBinaryModel) {
+          loadStage = 'load-experimental-full-body-viewmodel';
+          v2Model = await loadCinconViewModelV2({ url: v2Url });
+          model = v2Model.root;
+          activeRig = v2Model.rig;
+          modelMode = 'v2';
+          isV2 = true;
+          console.warn('[CINCON_VIEWMODEL_V2]', 'experimental full-body overlay explicitly enabled');
+        } else {
+          console.warn('[CINCON_VIEWMODEL_V2]', 'experimental asset unavailable; using dedicated FPS arms', probe.status);
+        }
       } catch (error) {
-        console.warn('[CINCON_PROCEDURAL_ARMS]', 'procedural anatomy failed; using legacy fallback', error);
-        proceduralModel?.dispose();
-        proceduralModel = undefined;
+        console.warn('[CINCON_VIEWMODEL_V2]', 'experimental full-body asset rejected; using dedicated FPS arms', error);
+        v2Model?.dispose();
+        v2Model = undefined;
         activeRig = undefined;
         modelMode = 'legacy';
         isV2 = false;
       }
+    } else {
+      // The game needs two complete first-person arms, not a cropped full-body human.
+      // Use the purpose-authored FPS arms mesh and its own camera, 85-joint rig and fingers.
+      console.info('[CINCON_VIEWMODEL]', 'dedicated FPS-Arms-3D asset selected');
     }
 
     if (!isV2) {
@@ -741,11 +720,14 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const wristAfterUpper = tip.getWorldPosition(new THREE.Vector3());
       rotateBoneWorldVector(fore, wristAfterUpper.clone().sub(elbowAfterUpper), target.clone().sub(targetElbow));
       model.updateMatrixWorld(true);
-      if (modelMode === 'v2') {
+      if (modelMode === 'v2' || modelMode === 'legacy') {
         const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
-        // The Rocketbox hand skeleton runs from wrist to index-finger tips along local +X.
-        // Rotate that axis onto the forearm/punch direction while preserving the natural palm roll.
-        const fingerDirection = new THREE.Vector3(1, 0, 0).applyQuaternion(handWorld).normalize();
+        // Rocketbox fingers run along local +X; the authored FPS-Arms fingers run along local +Y.
+        // Align the real finger direction to the forearm/punch line, preserving the palm roll.
+        const localFingerAxis = modelMode === 'v2'
+          ? new THREE.Vector3(1, 0, 0)
+          : new THREE.Vector3(0, 1, 0);
+        const fingerDirection = localFingerAxis.applyQuaternion(handWorld).normalize();
         const punchDirection = target.clone().sub(targetElbow).normalize();
         rotateBoneWorldVector(hand, fingerDirection, punchDirection);
       }
@@ -790,7 +772,8 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         const elbowAngle = (shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3): number =>
           THREE.MathUtils.radToDeg(shoulder.clone().sub(elbow).angleTo(wrist.clone().sub(elbow)));
         const fistAlignment = (hand: THREE.Bone, elbow: THREE.Vector3, wrist: THREE.Vector3): number => {
-          const fingerDirection = new THREE.Vector3(1, 0, 0).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).normalize();
+          const localFingerAxis = modelMode === 'v2' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+          const fingerDirection = localFingerAxis.applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).normalize();
           return THREE.MathUtils.radToDeg(fingerDirection.angleTo(wrist.clone().sub(elbow).normalize()));
         };
         const leftElbowAngle = elbowAngle(leftShoulderWorld, leftElbowWorld, leftWristWorld);

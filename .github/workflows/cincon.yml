@@ -40,8 +40,8 @@ jobs:
         run: npm run typecheck --prefix upstream
       - name: Build original Nobody plus Cincon
         run: npm run build --prefix upstream
-      - name: Validate bundled first-person human GLB
-        run: node ci/validate-viewmodel-asset.mjs upstream
+      - name: Validate pinned first-person FPS arms asset
+        run: node ci/validate-fps-arms-asset.mjs upstream
       - name: Verify Vercel deployment build
         run: |
           npm ci

@@ -1,6 +1,6 @@
-# Cincon photorealistic first-person viewmodel v2
+# Experimental full-body viewmodel (not the live default)
 
-This folder defines the replacement asset contract. The runtime prefers a validated V2 model when one is staged. Until then, it builds a code-generated anatomical arm and hand rig in the browser; the older imported arm mesh is retained only as a final fallback.
+This folder contains the experimental Rocketbox full-body model loader and a procedural alternative. They are intentionally not used by the default game: cropping a complete humanoid down to shoulder/arm triangles produced broken shoulders, crossed arms and floating sleeve fragments. The live viewmodel uses the separate authored FPS arms mesh documented in the root README and bundled under `public/cincon-arms/`.
 
 ## Code-generated anatomy (current no-asset path)
 
