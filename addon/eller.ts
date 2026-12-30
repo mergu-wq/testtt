@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MOCAP, MOCAP_FPS } from './mocap.js';
+import { loadCinconViewModelV2, type CinconViewModelV2 } from './viewmodel/rig.js';
 
 export type CinconHandSide = 'L' | 'R';
 export type CinconMove = 'left' | 'right' | 'slap' | 'kick' | 'head' | 'nose';
@@ -164,36 +165,64 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     fill.position.set(2.4, 0.8, -2.0);
     scene.add(fill);
 
-    loadStage = 'fetch-arm-model';
-    // Keep only the independent arms mesh from the source glTF. The AK and magazine,
-    // their textures, and their mesh primitives are removed before GLTFLoader parses it.
-    const response = await fetch(ASSET_ROOT + 'scene.gltf', { mode: 'cors', credentials: 'omit', cache: 'force-cache' });
-    if (!response.ok) throw new Error('FPS arm model download failed: HTTP ' + response.status);
-    loadStage = 'decode-arm-model-json';
-    const doc = await response.json() as Record<string, any>;
-    if (!doc.meshes?.[0] || !doc.images?.[0]) throw new Error('FPS arm glTF does not contain the arms mesh and skin texture.');
-    doc.meshes = [doc.meshes[0]];
-    for (const node of doc.nodes ?? []) if (typeof node.mesh === 'number' && node.mesh !== 0) delete node.mesh;
-    doc.materials = [doc.materials[0]];
-    // Keep the source skin PBR maps: base color, packed metallic/roughness and tangent-space normal.
-    // Only the AK/magazine material and its four firearm textures are discarded.
-    doc.materials[0].pbrMetallicRoughness.metallicFactor = 0.0;
-    doc.materials[0].pbrMetallicRoughness.roughnessFactor = 0.68;
-    doc.textures = doc.textures.slice(0, 3);
-    doc.images = doc.images.slice(0, 3);
-    doc.images[0].uri = ASSET_ROOT + 'textures/arms_baseColor.png';
-    doc.images[1].uri = ASSET_ROOT + 'textures/arms_metallicRoughness.png';
-    doc.images[2].uri = ASSET_ROOT + 'textures/arms_normal.png';
-    doc.buffers[0].uri = ASSET_ROOT + 'scene.bin';
-    // The source idle clip is an AK rifle-hold loop. Keeping it after removing the weapon
-    // makes the arms continue to aim/grip an invisible rifle. Combat uses the CMU clips below,
-    // so do not import or play the weapon-specific idle animation.
-    doc.animations = [];
+    let model: THREE.Group;
+    let v2Model: CinconViewModelV2 | undefined;
+    let isV2 = false;
+    const v2Url = new URL('/cincon-viewmodel/model.glb', window.location.href).href;
+    loadStage = 'probe-photorealistic-viewmodel-v2';
+    try {
+      const probe = await fetch(v2Url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
+      if (probe.ok) {
+        loadStage = 'load-photorealistic-viewmodel-v2';
+        v2Model = await loadCinconViewModelV2({ url: v2Url });
+        model = v2Model.root;
+        isV2 = true;
+        console.info('[CINCON_VIEWMODEL_V2]', 'loaded', {
+          meshes: v2Model.meshCount,
+          triangles: v2Model.triangleCount,
+          cropped: v2Model.crop
+        });
+      } else {
+        console.info('[CINCON_VIEWMODEL_V2]', 'asset not present; using legacy arms', probe.status);
+      }
+    } catch (error) {
+      console.warn('[CINCON_VIEWMODEL_V2]', 'asset rejected; using legacy arms', error);
+      v2Model?.dispose();
+      v2Model = undefined;
+      isV2 = false;
+    }
 
-    loadStage = 'parse-gltf-and-decode-skin-textures';
-    const loader = new GLTFLoader();
-    const gltf = await loader.parseAsync(JSON.stringify(doc), ASSET_ROOT);
-    const model = gltf.scene;
+    if (!isV2) {
+      loadStage = 'fetch-arm-model';
+      // Keep only the independent arms mesh from the source glTF. The AK and magazine,
+      // their textures, and their mesh primitives are removed before GLTFLoader parses it.
+      const response = await fetch(ASSET_ROOT + 'scene.gltf', { mode: 'cors', credentials: 'omit', cache: 'force-cache' });
+      if (!response.ok) throw new Error('FPS arm model download failed: HTTP ' + response.status);
+      loadStage = 'decode-arm-model-json';
+      const doc = await response.json() as Record<string, any>;
+      if (!doc.meshes?.[0] || !doc.images?.[0]) throw new Error('FPS arm glTF does not contain the arms mesh and skin texture.');
+      doc.meshes = [doc.meshes[0]];
+      for (const node of doc.nodes ?? []) if (typeof node.mesh === 'number' && node.mesh !== 0) delete node.mesh;
+      doc.materials = [doc.materials[0]];
+      // Keep the source skin PBR maps: base color, packed metallic/roughness and tangent-space normal.
+      // Only the AK/magazine material and its four firearm textures are discarded.
+      doc.materials[0].pbrMetallicRoughness.metallicFactor = 0.0;
+      doc.materials[0].pbrMetallicRoughness.roughnessFactor = 0.68;
+      doc.textures = doc.textures.slice(0, 3);
+      doc.images = doc.images.slice(0, 3);
+      doc.images[0].uri = ASSET_ROOT + 'textures/arms_baseColor.png';
+      doc.images[1].uri = ASSET_ROOT + 'textures/arms_metallicRoughness.png';
+      doc.images[2].uri = ASSET_ROOT + 'textures/arms_normal.png';
+      doc.buffers[0].uri = ASSET_ROOT + 'scene.bin';
+      // Do not import the weapon-specific rifle-hold idle animation.
+      doc.animations = [];
+
+      loadStage = 'parse-gltf-and-decode-skin-textures';
+      const loader = new GLTFLoader();
+      const gltf = await loader.parseAsync(JSON.stringify(doc), ASSET_ROOT);
+      model = gltf.scene;
+    }
+
     model.scale.setScalar(1);
     model.traverse((object) => {
       const mesh = object as THREE.Mesh;
@@ -202,7 +231,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const material of materials) {
         const mat = material as THREE.MeshStandardMaterial;
-        mat.roughness = 0.68;
+        if (!isV2) mat.roughness = 0.68;
         mat.metalness = 0;
         mat.envMapIntensity = 0.8;
         if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
@@ -232,7 +261,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const camera = new THREE.PerspectiveCamera(58, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.01, 25);
     const forward = anchor
       ? new THREE.Vector3(0, 0, -1).applyQuaternion(anchor.getWorldQuaternion(new THREE.Quaternion())).normalize()
-      : new THREE.Vector3(0, -0.76, 0.65).normalize();
+      : isV2
+        ? new THREE.Vector3(0, -0.36, -0.93).normalize()
+        : new THREE.Vector3(0, -0.76, 0.65).normalize();
     const meshSummary: Array<Record<string, unknown>> = [];
     model.traverse((object) => {
       const mesh = object as THREE.Mesh;
@@ -306,21 +337,49 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     model.updateMatrixWorld(true);
 
     loadStage = 'resolve-arm-and-finger-bones';
-    const bones: ArmBones = {
-      armL: getBone(model, 'Arm_L_02'),
-      armR: getBone(model, 'Arm_R_08'),
-      armEndL: getBone(model, 'BoneTwist_01.L_end_064'),
-      armEndR: getBone(model, 'BoneTwist_01.R_end_065'),
-      handControlL: getBone(model, 'IK_Hand_Cntrl_L_015'),
-      handControlR: getBone(model, 'IK_Hand_Cntrl_R_036'),
-      upperL: getBone(model, 'UpArm_L_03'),
-      foreL: getBone(model, 'Forearm_L_04'),
-      upperR: getBone(model, 'UpArm_R_09'),
-      foreR: getBone(model, 'Forearm_R_010'),
-      handL: getBone(model, 'Hand_L_016'),
-      handR: getBone(model, 'Hand_R_037'),
-      fingersL: getFingerBones(model, 'L'),
-      fingersR: getFingerBones(model, 'R')
+    let bones: ArmBones;
+    if (isV2 && v2Model) {
+      // Mixamo's humanoid arm chain drives the same existing guard and CMU punch code.
+      // The small helper bones are diagnostics/IK targets only; they do not deform the mesh.
+      const leftControl = new THREE.Bone();
+      leftControl.name = 'CinconHandControlLeft';
+      const rightControl = new THREE.Bone();
+      rightControl.name = 'CinconHandControlRight';
+      model.add(leftControl, rightControl);
+      bones = {
+        armL: v2Model.rig.left.upperArm,
+        armR: v2Model.rig.right.upperArm,
+        armEndL: v2Model.rig.left.hand,
+        armEndR: v2Model.rig.right.hand,
+        handControlL: leftControl,
+        handControlR: rightControl,
+        upperL: v2Model.rig.left.upperArm,
+        foreL: v2Model.rig.left.forearm,
+        upperR: v2Model.rig.right.upperArm,
+        foreR: v2Model.rig.right.forearm,
+        handL: v2Model.rig.left.hand,
+        handR: v2Model.rig.right.hand,
+        fingersL: v2Model.rig.leftFingerJoints,
+        fingersR: v2Model.rig.rightFingerJoints
+      };
+    } else {
+      bones = {
+        armL: getBone(model, 'Arm_L_02'),
+        armR: getBone(model, 'Arm_R_08'),
+        armEndL: getBone(model, 'BoneTwist_01.L_end_064'),
+        armEndR: getBone(model, 'BoneTwist_01.R_end_065'),
+        handControlL: getBone(model, 'IK_Hand_Cntrl_L_015'),
+        handControlR: getBone(model, 'IK_Hand_Cntrl_R_036'),
+        upperL: getBone(model, 'UpArm_L_03'),
+        foreL: getBone(model, 'Forearm_L_04'),
+        upperR: getBone(model, 'UpArm_R_09'),
+        foreR: getBone(model, 'Forearm_R_010'),
+        handL: getBone(model, 'Hand_L_016'),
+        handR: getBone(model, 'Hand_R_037'),
+        fingersL: getFingerBones(model, 'L'),
+        fingersR: getFingerBones(model, 'R')
+      };
+    }
     };
     const controlled: THREE.Object3D[] = [bones.upperL,bones.foreL,bones.upperR,bones.foreR,bones.handL,bones.handR,...bones.fingersL,...bones.fingersR];
     const basePose: BasePose = new Map(controlled.map((bone) => [bone, bone.quaternion.clone()]));
@@ -894,7 +953,7 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         target.dispose();
       }
     };
-    window.__cinconArms = { state: 'ready', lastMove: '', model: 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: cameraDebug, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
+    window.__cinconArms = { state: 'ready', lastMove: '', model: isV2 ? 'Cincon photorealistic human viewmodel v2' : 'FPS-Arms-3D (CC BY 4.0 asset / MIT package), arms-only mesh', debug: { ...cameraDebug, assetVersion: isV2 ? 2 : 1, crop: v2Model?.crop ?? null }, showTest: setVisible, samplePixelCoverage, animationFrames: 0, poseDelta: 0, animationProgress: 0, activeClip: '', renderStallRecoveries: 0, renderLoopRestarts: 0, fallbackFrameCount: 0, lastFrameScheduler: 'none', animationState: 'idle', clipCompleted: false, recoveryComplete: true, recoveryProgress: 1, restPoseError: 0, lastRenderAt };
 
     return {
       state: 'ready',
@@ -908,10 +967,12 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', resize);
         renderer?.dispose();
+        v2Model?.dispose();
         canvas.remove();
       }
     };
   } catch (error) {
+    v2Model?.dispose();
     renderer?.dispose();
     canvas.remove();
     const message = error instanceof Error ? error.message : String(error);
