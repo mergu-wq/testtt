@@ -67,3 +67,38 @@ jobs:
             upstream/cincon-viewmodel-validation.txt
           if-no-files-found: warn
           retention-days: 7
+
+  native-source-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Cincon workspace
+        uses: actions/checkout@v7
+      - name: Checkout Nobody Native C++ source
+        uses: actions/checkout@v7
+        with:
+          repository: SamG-Coder/nobody-native
+          ref: main
+          path: upstream
+          persist-credentials: false
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ libvulkan-dev glslc
+      - name: Build original anatomical arms and tailored shirt
+        run: node ci/build-native-viewmodel.mjs upstream
+      - name: Validate native geometry export
+        run: node ci/validate-native-viewmodel.mjs upstream/out/CinconViewModel.nobody
+      - name: Upload native source geometry
+        uses: actions/upload-artifact@v7
+        with:
+          name: cincon-native-viewmodel-source-geometry
+          path: |
+            upstream/out/CinconViewModel.nobody
+            native-viewmodel-export-validation.txt
+          if-no-files-found: error
+          retention-days: 14
