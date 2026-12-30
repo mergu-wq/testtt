@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cincon-viewmodel-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     needs: native-source-export
