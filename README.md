@@ -13,3 +13,12 @@ On every push to main or a `fix/**` branch (and on manual dispatch), GitHub Acti
 8. Uploads the dist build, browser-test report, and (when Chromium can capture it) a screenshot as an Actions artifact.
 
 The browser report separates arms-only motion verification from full face/worker integration. WebGPU availability is reported separately because hosted virtual machines may not expose the same GPU backend as a desktop browser.
+
+
+## First-person arms verification (feature/photorealistic-viewmodel-v2)
+
+The Pages workflow builds the game from the selected pushed branch and publishes the generated `dist/` directory. Do not switch Pages to "Deploy from a branch" or publish the repository root.
+
+The feature branch browser test now checks actual transparent-canvas pixel coverage on both halves of the viewport, not just that a canvas exists. On commit `becd656db2b345de5d0ba557572a4db7eb96cf90`, Chromium confirmed 642 non-transparent arm pixels (338 left / 304 right), 50,642 vertices, 91,288 triangles, 36 rig joints, and all 6 strike animations. The first-person arms renderer was visible while the face engine was still in its `aciliyor` startup phase.
+
+The dedicated photorealistic GLB is still pending generation. Until `addon/viewmodel/assets/model.glb` is committed, the feature branch uses the code-generated anatomical forearms, hands, fingers and dark cotton sleeves; it is a verified procedural fallback, not a completed photorealistic scan/model.
