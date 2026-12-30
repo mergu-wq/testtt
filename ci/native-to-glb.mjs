@@ -40,7 +40,7 @@ function makeWeights(mesh,rig,side){
  const starts=[7,11,15,19,23];
  for(let f=0;f<5;f++){const n=f===4?3:4,chain=[6,...Array.from({length:n},(_,k)=>starts[f]+k)];for(let k=0;k<chain.length-1;k++)segments.push({a:rig[chain[k]].pos,c:rig[chain[k+1]].pos,j0:chain[k],j1:chain[k+1],scale:.025});}
  const joints=[],weights=[];
- for(const v of mesh.vs){const q=v.p,cands=segments.filter((x,i)=>q[1]<-.855?i>=5:i<5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);
+ for(const v of mesh.vs){const q=v.p;let cands=segments.filter((x,i)=>q[1]<-.855?i>=5:i<5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);
   if(!cands.length)cands=segments.slice(0,5).map(x=>({x,d:segdist(q,x.a,x.c)})).sort((a,b)=>a.d-b.d).slice(0,2);
   const w=cands.map(x=>Math.max(1e-8,Math.exp(-Math.pow(x.d/x.x.scale,2)))),sum=w.reduce((a,b)=>a+b,0)||1;
   joints.push([cands[0].x.j0,cands[1]?.x.j1??cands[0].x.j1,0,0]);weights.push([w[0]/sum,(w[1]||0)/sum,0,0]);
