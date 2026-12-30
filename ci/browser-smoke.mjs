@@ -79,16 +79,19 @@ try {
   }
   const armsMeshes = armsInfo.debug?.meshes ?? [];
   const isProcedural = armsInfo.debug?.assetVersion === 3;
+  const isNativeSource = armsInfo.debug?.nativeSource === true && armsInfo.debug?.assetVersion === 4;
   const isLegacyFpsArms = armsInfo.debug?.assetVersion === 1 && armsInfo.debug?.modelMode === 'legacy';
   const totalVertices = armsMeshes.reduce((sum, mesh) => sum + Number(mesh.vertices || 0), 0);
   const totalTriangles = armsMeshes.reduce((sum, mesh) => sum + Number(mesh.triangles || 0), 0);
   const skeletonJoints = Math.max(0, ...armsMeshes.map((mesh) => Number(mesh.skeletonJoints || 0)));
   // The live model is one complete authored arms mesh, never fragments cropped from a full avatar.
-  const geometryPass = isLegacyFpsArms
-    ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 12000 && skeletonJoints >= 80
-    : isProcedural
-      ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 14000 && skeletonJoints >= 35
-      : armsMeshes.length === 2 && totalVertices >= 1450 && totalTriangles >= 2400 && skeletonJoints >= 80;
+  const geometryPass = isNativeSource
+    ? armsMeshes.length === 4 && totalVertices >= 20000 && totalTriangles >= 50000 && skeletonJoints === 26
+    : isLegacyFpsArms
+      ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 12000 && skeletonJoints >= 80
+      : isProcedural
+        ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 14000 && skeletonJoints >= 35
+        : armsMeshes.length === 2 && totalVertices >= 1450 && totalTriangles >= 2400 && skeletonJoints >= 80;
   if (!geometryPass) {
     throw new Error('Expected the complete authored first-person arms pair with hands and a real rig: ' + JSON.stringify({ armsMeshes, totalVertices, totalTriangles, skeletonJoints, modelMode: armsInfo.debug?.modelMode }));
   }
@@ -103,7 +106,22 @@ try {
       throw new Error('The Object_11 scene node is not the full skinned arms mesh: ' + JSON.stringify(armsMeshes[0]));
     }
   }
-  if (armsInfo.debug?.modelMode === 'v2') {
+  if (isNativeSource) {
+    const visibleNames = new Set(armsMeshes.map((mesh) => mesh.name));
+    const requiredMeshes = [
+      'Left fitted shirt sleeve',
+      'Right fitted shirt sleeve',
+      'Left anatomical arm and independently articulated fingers',
+      'Right anatomical arm and independently articulated fingers'
+    ];
+    const missing = requiredMeshes.filter((name) => !visibleNames.has(name));
+    const fingerJoints = armsInfo.debug?.rigFingerJoints;
+    if (missing.length || armsMeshes.some((mesh) => mesh.skeletonJoints !== 26 || !mesh.vertexColors) ||
+        fingerJoints?.left !== 19 || fingerJoints?.right !== 19) {
+      throw new Error('Native source GLB is missing its skinned sleeves, source vertex colours or finger chains: ' +
+        JSON.stringify({ missing, armsMeshes, fingerJoints }));
+    }
+  } else if (armsInfo.debug?.modelMode === 'v2') {
     const visibleNames = new Set(armsMeshes.map((mesh) => mesh.name));
     const sleeveMesh = armsMeshes.find((mesh) => mesh.name === 'Top_tee');
     if (!visibleNames.has('Skin_tee') || !sleeveMesh ||
@@ -113,7 +131,7 @@ try {
     }
   }
   const armsMaterials = armsMeshes.flatMap((mesh) => mesh.materialMaps ?? []);
-  if (!armsMaterials.length || armsMaterials.some((material) => !material.baseColor || !material.normal || !material.roughness)) {
+  if (!isNativeSource && (!armsMaterials.length || armsMaterials.some((material) => !material.baseColor || !material.normal || !material.roughness))) {
     throw new Error('First-person arms PBR maps are incomplete; expected base color, normal and roughness maps: ' + JSON.stringify(armsMaterials));
   }
   const armsCanvas = page.locator('#cincon-arms-canvas');
