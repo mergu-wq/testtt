@@ -245,6 +245,7 @@ try {
     gpuError: document.documentElement.dataset.cinconGpuError ?? null
   }));
 
+  let uiHitState = null;
   let integrationResult = 'SKIPPED: face did not reach the interactive phase';
   if (phase === 'isik') {
     await page.waitForFunction(() =>
@@ -274,7 +275,7 @@ try {
     await page.waitForFunction(() => window.__cinconArms?.lastMove === 'left:L'
       && window.__cinconArms?.animationState === 'playing'
       && (window.__cinconArms?.animationFrames ?? 0) >= 2, null, { polling: 100, timeout: 8000 });
-    const uiHitState = await page.evaluate(() => ({
+    uiHitState = await page.evaluate(() => ({
       game: window.__cinconGameDebug?.snapshot() ?? null,
       lastMove: window.__cinconArms?.lastMove ?? '',
       animationState: window.__cinconArms?.animationState ?? 'unknown',
