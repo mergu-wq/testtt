@@ -62,6 +62,6 @@ The runtime integration is now implemented. When `/cincon-viewmodel/model.glb` i
 
 ## Guardrails
 
-- The V2 runtime is activated only when the GLB is actually staged at the same-origin runtime URL. Its rendered geometry is strictly arm-only: no shirt torso, chest, neck or head may cover the opponent. Otherwise the code-generated arm anatomy is used; the legacy imported overlay is a final fallback only if the procedural builder fails.
+- The V2 runtime is activated only when the GLB is actually staged at the same-origin runtime URL. Its rendered geometry is strictly arm/shoulder-only: cropped shirt sleeve caps may be visible, but no shirt torso, chest, neck or head may cover the opponent. Otherwise the code-generated arm anatomy is used; the legacy imported overlay is a final fallback only if the procedural builder fails.
 - The current military FPS arms asset stays as a temporary fallback; do not rename it or report it as photorealistic skin/shirt.
 - The pinned GLB is downloaded and integrity-checked during the build from `assets/model-source.json`, then bundled under `public/cincon-viewmodel/model.glb` so runtime requests stay same-origin. A local `assets/model.glb` can override it.

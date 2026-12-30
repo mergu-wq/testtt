@@ -62,15 +62,17 @@ try {
   // and the short-sleeve tee. The older procedural fallback is a merged mesh.
   const geometryPass = isProcedural
     ? armsMeshes.length === 1 && totalVertices >= 8000 && totalTriangles >= 14000 && skeletonJoints >= 35
-    : armsMeshes.length === 1 && totalVertices >= 1200 && totalTriangles >= 2000 && skeletonJoints >= 80;
+    : armsMeshes.length === 2 && totalVertices >= 1450 && totalTriangles >= 2400 && skeletonJoints >= 80;
   if (!geometryPass) {
     throw new Error('Expected a detailed, visible rigged first-person skin/shirt system: ' + JSON.stringify({ armsMeshes, totalVertices, totalTriangles, skeletonJoints }));
   }
   if (armsInfo.debug?.modelMode === 'v2') {
     const visibleNames = new Set(armsMeshes.map((mesh) => mesh.name));
-    if (!visibleNames.has('Skin_tee') || visibleNames.has('Top_tee') ||
-        armsMeshes.some((mesh) => mesh.name !== 'Skin_tee')) {
-      throw new Error('The first-person overlay must contain only the two skin arms/hands; fragmented shirt/torso geometry is forbidden: ' + JSON.stringify(armsMeshes));
+    const sleeveMesh = armsMeshes.find((mesh) => mesh.name === 'Top_tee');
+    if (!visibleNames.has('Skin_tee') || !sleeveMesh ||
+        armsMeshes.some((mesh) => !['Skin_tee', 'Top_tee'].includes(mesh.name)) ||
+        sleeveMesh.triangles > 280) {
+      throw new Error('The first-person overlay must contain arm skin plus only weight-cropped sleeve caps; torso geometry is forbidden: ' + JSON.stringify(armsMeshes));
     }
   }
   const armsMaterials = armsMeshes.flatMap((mesh) => mesh.materialMaps ?? []);
@@ -105,21 +107,7 @@ try {
   if (armsVisibility.opacity !== '1' || armsVisibility.cssWidth < 100 || armsVisibility.cssHeight < 100 || armsVisibility.renderFrames < 3) {
     throw new Error('First-person boxing guard did not become visible on the normal startup path: ' + JSON.stringify(armsVisibility));
   }
-  // Capture the real first-person composition before offscreen WebGL readback and
-  // animation sampling can stall the headless compositor. This screenshot is reviewed
-  // alongside geometry/pose metrics rather than treating a successful load as visual proof.
   let firstPersonScreenshot = 'SKIPPED';
-  try {
-    await page.screenshot({
-      path: path.join(upstream, 'cincon-viewmodel-first-person.png'),
-      fullPage: false,
-      timeout: 12000,
-      animations: 'disabled'
-    });
-    firstPersonScreenshot = 'CAPTURED';
-  } catch (error) {
-    diagnostics.push('FIRST_PERSON_SCREENSHOT=SKIPPED:' + String(error));
-  }
   const armPixelCoverage = await page.evaluate(() => window.__cinconArms?.samplePixelCoverage?.() ?? null);
   if (!armPixelCoverage || armPixelCoverage.visiblePixels < 80 ||
       armPixelCoverage.leftVisiblePixels < 20 || armPixelCoverage.rightVisiblePixels < 20 ||
@@ -321,6 +309,20 @@ try {
     loaded: window.nobody?.durum?.yuklenen ?? {},
     gpuError: document.documentElement.dataset.cinconGpuError ?? null
   }));
+
+  // Capture after the face pipeline's bounded ready wait, not during the silhouette phase.
+  try {
+    await page.evaluate(() => document.fonts?.ready);
+    await page.screenshot({
+      path: path.join(upstream, 'cincon-viewmodel-first-person.png'),
+      fullPage: false,
+      timeout: 25000,
+      animations: 'disabled'
+    });
+    firstPersonScreenshot = 'CAPTURED_AFTER_FACE_WAIT:' + faceState.phase;
+  } catch (error) {
+    diagnostics.push('FIRST_PERSON_SCREENSHOT=SKIPPED:' + faceState.phase + ':' + String(error));
+  }
 
   let uiHitState = null;
   let integrationResult = 'SKIPPED: face did not reach the interactive phase';

@@ -90,7 +90,7 @@ function resolveRig(root: THREE.Object3D): CinconHumanoidRig {
 
 // The first-person overlay must never render the character's chest, neck or head.
 // Only shoulder caps, upper arms, forearms, hands and their individual digits survive.
-const KEEP_FIRST_PERSON_ARMS = /^(?:left|right)(?:arm|forearm|hand(?:thumb|index|middle|ring|pinky|little|finger)?\d*)$/i;
+const KEEP_FIRST_PERSON_ARMS = /^(?:left|right)(?:shoulder|arm|forearm|hand(?:thumb|index|middle|ring|pinky|little|finger)?\d*)$/i;
 const DROP_BODY = /(?:head|neck|hips|spine|chest|upleg|thigh|leg|foot|toe|shoe|hair|eye|teeth)/i;
 
 function attributeComponent(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, vertex: number, component: number): number {
@@ -261,7 +261,7 @@ function applyFirstPersonTeeOutfit(root: THREE.Object3D): void {
     ['Skin_formal', false],
     ['Skin_shirt', false],
     ['Top_shirt', false],
-    ['Top_tee', false],
+    ['Top_tee', true],
     ['Skin_tee', true],
     ['Trousers', false],
     ['Shoes', false]

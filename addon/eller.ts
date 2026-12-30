@@ -410,6 +410,15 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
       };
     };
     let cameraDebug = frameArmsCamera();
+    if (modelMode === 'v2') {
+      // Lower the first-person overlay so the shoulder seam enters from the bottom,
+      // instead of presenting two exposed cut ends beside the opponent's cheeks.
+      const viewUp = new THREE.Vector3(0, 1, 0)
+        .applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))
+        .normalize();
+      model.position.addScaledVector(viewUp, -0.08);
+      model.updateMatrixWorld(true);
+    }
 
     // No rifle idle action: the boxer guard is our new authored rest pose.
     const mixer = new THREE.AnimationMixer(model);
@@ -503,9 +512,9 @@ export async function cinconEllerKur(host: HTMLElement): Promise<CinconArmsContr
     const thumbFlex = new THREE.Vector3(0, 1, 0);
     // The previous values barely flexed the fingers (the fists looked like open grips).
     // These joint angles create a compact boxing fist while leaving a natural knuckle arc.
-    const fingerCurl = [0.58, 1.02, 0.94, 0.76];
-    const thumbCurl = [0.48, 0.72, 0.58];
-    const guardFistCurl = 0.98;
+    const fingerCurl = [1.05, 1.35, 1.15, 0.92];
+    const thumbCurl = [0.88, 1.05, 0.84];
+    const guardFistCurl = 1.0;
     const applyFingerPose = (side: CinconHandSide, amount: number): void => {
       const list = side === 'L' ? bones.fingersL : bones.fingersR;
       const fingerAxis = modelMode === 'v2' ? mixamoFingerFlex : side === 'L' ? fingerFlexL : fingerFlexR;
