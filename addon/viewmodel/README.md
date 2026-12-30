@@ -1,6 +1,6 @@
 # Native-source skinned first-person boxing viewmodel
 
-This model is built from the original C++ geometry in [SamG-Coder/nobody-native](https://github.com/SamG-Coder/nobody-native). No fal, Meshy, Rocketbox, Sketchfab or third-party human model is used.
+The model is built directly from the original C++ geometry in [SamG-Coder/nobody-native](https://github.com/SamG-Coder/nobody-native). This route does not use fal, Meshy, Rocketbox, Sketchfab or any generated/third-party human model.
 
 ## Geometry source
 
@@ -14,26 +14,28 @@ The C++ exporter calls the upstream shirt and arm functions directly. It does no
 
 1. CI compiles the upstream C++20 project with Node 24+, CMake, Vulkan shader tools and SPIR-V validation.
 2. The upstream code exports one shirt mesh and two anatomical arm/hand meshes in its native `.nobody` interchange format.
-3. `ci/native-to-glb.mjs` converts those exact vertex positions, normals, UVs, vertex colours and triangle indices into a binary glTF 2.0 file.
-4. Each arm is independently skinned. Each side has a shoulder, upper arm, elbow, forearm, wrist and palm chain plus separate thumb, index, middle, ring and little-finger chains. The current armature has 26 joints per side.
-5. `ci/validate-native-glb.mjs` checks GLB structure, both skins, all five finger chains per side and normalized vertex weights.
-6. The resulting `model.glb` is uploaded as a GitHub Actions artifact.
-
-The rig is authored as a native-source fit to the measured geometry. The upstream C++ source supplies the anatomical mesh; it does not itself contain a ready-made skeleton. Skin weights are generated from the source mesh positions and measured joint paths.
+3. `ci/native-to-glb.mjs` converts the exact source positions, normals, UVs, vertex colours and triangle indices into glTF 2.0. The connected shirt mesh is split into left/right sleeve panels; torso polygons are excluded from the first-person overlay.
+4. Each arm is independently skinned. Both sides have shoulder, upper arm, elbow, forearm, wrist and palm chains plus separate thumb, index, middle, ring and little-finger chains. Each side currently contains 26 bones, including 19 individual finger joints.
+5. `ci/validate-native-glb.mjs` checks the raw GLB and every vertex's four skin weights before optimization.
+6. `ci/optimize-native-glb.mjs` welds/deduplicates, applies meshoptimizer simplification (42% target with a 0.002 error bound), and applies high-quality `EXT_meshopt_compression`.
+7. `ci/validate-optimized-native-glb.mjs` checks the optimized GLB's four skinned meshes, two armatures, 26 joints per side, all finger chains, source vertex colours, triangle budget and 15 MiB delivery budget.
+8. The optimized `model.glb` is downloaded into the browser build, copied to the same-origin `public/cincon-viewmodel/model.glb`, and loaded with Three.js GLTFLoader + MeshoptDecoder.
 
 ## Material notes
 
-The upstream arm meshes carry spectral skin colour as vertex colours and geometric normals. The native GLB therefore does not pretend to contain image-based base-colour, normal or roughness maps. The shirt is split into left and right sleeve panels, and each sleeve is skinned to the corresponding armature so the cloth follows shoulder and upper-arm motion. The torso is excluded from the first-person overlay. Its materials use the source vertex colours. The current exporter preserves source vertex colours, normals and UVs; per-vertex roughness/specular values are not yet represented as separate glTF attributes.
+The upstream arm meshes carry spectral skin colour as vertex colours and geometric normals. The GLB intentionally does not pretend to contain image-based base-colour, normal or roughness maps. The T-shirt's left and right sleeve panels are each skinned to the matching armature so the cloth follows shoulder and upper-arm movement. The torso is excluded from the transparent first-person overlay.
 
-## Runtime status
+## Runtime and acceptance
 
-The native GLB conversion, two armatures, independently weighted finger chains and skinned sleeve panels are implemented in CI. Do not claim the model is active in the live game until the generated artifact has been consumed by the browser build, loaded by Three.js, and passed a visual test. Do not claim the finger deformations are visually accepted until the browser animation test has exercised them.
+The native-source GLB is the default candidate in this feature branch. Use `?viewmodel=legacy` to force the older FPS-Arms fallback. If native GLB loading or rig validation fails, the loader logs the stage and falls back rather than claiming success. The procedural test rig remains available with `?arms=procedural`.
 
-## Acceptance criteria
+The model is not considered visually accepted until Chromium verifies:
+- two natural arms in the lower corners, with no torso or face obstruction;
+- both short sleeves attached to their corresponding arms;
+- 26-joint skeletons and 19 independent finger joints on each side;
+- visible guard, left/right punch, open-hand and recovery motion;
+- non-zero hand/arm pixels on both screen sides at desktop and mobile aspect ratios.
 
-- Both arms attach at the short sleeves without floating fragments, black shoulder caps or seams through the skin.
-- Each hand has five distinct digits and a thumb with independent joint chains.
-- Left and right arms can be posed independently.
-- The first-person crop never covers the opponent's face.
-- Guard, jab, cross, hook and open-hand actions return smoothly to a stable guard pose.
-- Desktop and mobile Chromium screenshots are visually inspected before production activation.
+## License and attribution
+
+The anatomical mesh and shirt are taken from the MIT-licensed upstream Nobody Native repository. Keep its license and notices with any redistributed build.
